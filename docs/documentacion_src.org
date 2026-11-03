@@ -1,0 +1,973 @@
+#+title: Documentación técnica del módulo =src=
+#+subtitle: Simulación numérica de la ecuación de Schrödinger dependiente del tiempo
+#+subject: Herramientas Científicas para el Análisis y Modelización de Datos
+#+author: Álvaro Cortina Piedra
+#+date:
+#+language: es
+#+SETUPFILE: /home/alvaro/SharedFiles/org/templates-latex/template-notes.org
+#+LATEX_CLASS_OPTIONS: [a4paper, 12pt]
+#+OPTIONS: toc:2 num:t ^:{} tex:t
+#+LATEX_HEADER: \usepackage{microtype}
+#+LATEX_HEADER: \usepackage{float}
+#+LATEX_HEADER: \usepackage{caption}
+#+LATEX_HEADER: \captionsetup{font=small,labelfont=bf}
+#+HTML_HEAD: <style>body{max-width:980px;margin:2rem auto;padding:0 1.2rem;font-family:Georgia,serif;line-height:1.55;color:#222} h1,h2,h3{font-family:Helvetica,Arial,sans-serif;color:#123a5e} pre{background:#f5f6f8;border-left:4px solid #4a78a8;padding:.7rem;overflow-x:auto} code{background:#f0f2f5;padding:.1rem .25rem;border-radius:3px} table{border-collapse:collapse;margin:1rem 0} th,td{border:1px solid #ccd3db;padding:.35rem .6rem} th{background:#e8eef5} blockquote{border-left:4px solid #b7c5d6;color:#444;margin-left:0;padding-left:1rem}</style>
+
+#+begin_quote
+Este documento describe la organización interna, el flujo de ejecución, los
+fundamentos numéricos, los estudios disponibles y los artefactos generados por
+el paquete de simulación alojado en =src/=. Está concebido como referencia
+técnica y guía de reproducibilidad del proyecto.
+#+end_quote
+
+* Resumen
+
+El proyecto implementa un simulador unidimensional de la ecuación de
+Schrödinger dependiente del tiempo en unidades reducidas
+(\(\hbar=\mu=1\)). La evolución temporal se resuelve mediante el esquema
+implícito de Crank--Nicolson sobre una malla regular, empleando matrices
+tridiagonales dispersas. El paquete de ondas inicial es una distribución
+gaussiana, lo que proporciona una solución analítica exacta para la partícula
+libre y permite validar cuantitativamente la implementación.
+
+Sobre ese núcleo se construyen cinco estudios: partícula libre, barrera
+rectangular única, barrido de altura de barrera, barrido de anchura de barrera
+y red de barreras equiespaciadas. Cada estudio combina cálculo, diagnosis
+física, análisis de error y generación de figuras listas para publicación. El
+flujo se controla desde una interfaz de línea de comandos y los resultados se
+organizan en directorios independientes por ejecución.
+
+* Contexto y objetivos
+
+** Objetivo general
+
+Disponer de una herramienta modular, reproducible y verificable para estudiar
+la dinámica de un paquete de ondas cuántico en una dimensión, tanto en ausencia
+de potencial como en presencia de obstáculos rectangulares y redes periódicas.
+
+** Objetivos específicos
+
+- Resolver la ecuación de Schrödinger dependiente del tiempo mediante un
+  esquema numérico estable y de precisión controlada.
+- Validar el método frente a la solución analítica del paquete gaussiano libre.
+- Cuantificar la conservación de la normalización y el error \(L_2\).
+- Estimar el orden de convergencia espacial y temporal.
+- Analizar reflexión, transmisión y efecto túnel en barreras y redes.
+- Generar figuras y animaciones con calidad suficiente para su inclusión en
+  una memoria o artículo.
+- Mantener una separación clara entre configuración, núcleo físico, análisis y
+  presentación de resultados.
+
+** Alcance
+
+El código cubre el caso unidimensional, no relativista, con potenciales
+independientes del tiempo y condiciones de contorno de Dirichlet. No incluye
+potenciales dependientes del tiempo, interacción entre partículas, espín ni
+integración en dos o tres dimensiones.
+
+* Modelo físico y base numérica
+
+** Ecuación de Schrödinger adimensional
+
+En unidades reducidas, la ecuación que resuelve el código es
+
+\begin{equation}
+i\frac{\partial \psi}{\partial t}
+=
+-\frac{1}{2}\frac{\partial^2 \psi}{\partial x^2}
++
+V(x)\psi .
+\label{eq:schrodinger}
+\end{equation}
+
+La densidad de probabilidad se define como
+
+\begin{equation}
+\rho(x,t)=|\psi(x,t)|^2,
+\label{eq:density}
+\end{equation}
+
+y su integral sobre todo el dominio debe permanecer constante e igual a la
+unidad:
+
+\begin{equation}
+\int_{-\infty}^{\infty}|\psi(x,t)|^2\,dx = 1 .
+\label{eq:norm}
+\end{equation}
+
+** Paquete de ondas gaussiano
+
+El estado inicial utilizado en todos los estudios es
+
+\begin{equation}
+\psi(x,0)
+=
+\frac{1}{(2\pi\sigma^2)^{1/4}}
+\exp\left[-\frac{(x-x_0)^2}{4\sigma^2}\right]
+\exp(ik_0x),
+\label{eq:psi0}
+\end{equation}
+
+donde \(x_0\) es la posición inicial, \(k_0\) el número de onda central y
+\(\sigma\) la anchura espacial. Para la partícula libre, la solución analítica
+viene dada por
+
+\begin{equation}
+\psi(x,t)
+=
+\frac{1}{(2\pi\sigma^2)^{1/4}}
+\frac{1}{\sqrt{1+\frac{it}{2\sigma^2}}}
+\exp\left[
+-\frac{(x-x_0-k_0t)^2}
+{4\sigma^2\left(1+\frac{it}{2\sigma^2}\right)}
+\right]
+\exp\left[i\left(k_0x-\frac{k_0^2t}{2}\right)\right].
+\label{eq:analytic}
+\end{equation}
+
+A partir de ella se conocen la posición media y la anchura del paquete:
+
+\begin{equation}
+\langle x\rangle(t)=x_0+k_0t,
+\qquad
+\sigma_x(t)=\sigma\sqrt{1+\frac{t^2}{4\sigma^4}}.
+\label{eq:moments}
+\end{equation}
+
+Estas expresiones se emplean como referencia en el estudio de la partícula
+libre y en el análisis de convergencia.
+
+** Discretización y esquema de Crank--Nicolson
+
+Se introduce una malla regular
+
+\[
+x_j=x_{\min}+j\Delta x,
+\qquad
+t^n=n\Delta t .
+\]
+
+La segunda derivada espacial se aproxima mediante diferencias finitas
+centradas. El esquema de Crank--Nicolson promedia las contribuciones
+espaciales en los instantes \(t^n\) y \(t^{n+1}\), lo que conduce al sistema
+lineal
+
+\begin{equation}
+A\,\boldsymbol{\psi}^{\,n+1}
+=
+B\,\boldsymbol{\psi}^{\,n},
+\label{eq:system}
+\end{equation}
+
+con
+
+\[
+r=\frac{\Delta t}{4\Delta x^2}.
+\]
+
+Los coeficientes de las matrices tridiagonales son, para los puntos
+interiores,
+
+\[
+A_{j,j}=1+2ir+\frac{i\Delta t}{2}V_j,
+\qquad
+A_{j,j\pm1}=-ir,
+\]
+
+\[
+B_{j,j}=1-2ir-\frac{i\Delta t}{2}V_j,
+\qquad
+B_{j,j\pm1}=+ir.
+\]
+
+En cada paso temporal se resuelve un sistema disperso mediante
+=scipy.sparse.linalg.spsolve=. Los extremos de la malla no se actualizan, de
+modo que la condición de contorno es de Dirichlet y, en la práctica,
+homogénea: la función de onda se anula en las fronteras del dominio.
+
+**Observación sobre estabilidad.** Crank--Nicolson es un esquema implícito,
+incondicionalmente estable para este problema lineal y unitario. La elección de
+\(\Delta x\) y \(\Delta t\) no está limitada por estabilidad, sino por precisión
+y por la resolución necesaria para representar el potencial y el paquete.
+
+** Observables y diagnosis
+
+| Magnitud | Expresión | Implementación |
+|----------+-----------+----------------|
+| Densidad de probabilidad | \(\rho=\lvert\psi\rvert^2\) | =probability_density= |
+| Normalización | \(\int \rho\,dx\) | =normalization= |
+| Posición media | \(\langle x\rangle=\int x\rho\,dx\) | =wavepacket_moments= |
+| Anchura | \(\sigma_x=\sqrt{\langle x^2\rangle-\langle x\rangle^2}\) | =wavepacket_moments= |
+| Reflexión | \(R=\int_{x<x_1}\rho\,dx\) | =reflection_transmission= |
+| Transmisión | \(T=\int_{x>x_2}\rho\,dx\) | =reflection_transmission= |
+| Probabilidad en la barrera | \(P=\int_{x_1}^{x_2}\rho\,dx\) | Calculada en =studies.py= |
+| Error \(L_2\) | \(\lVert\psi_{\text{num}}-\psi_{\text{ref}}\rVert_2\) | =numerical_analysis.py= |
+
+En los estudios con barrera se comprueba el balance
+
+\begin{equation}
+R+T+P_{\text{barrera}}=1,
+\label{eq:balance}
+\end{equation}
+
+mientras que \(R+T\) es menor que la unidad mientras el paquete todavía ocupa
+la región del obstáculo.
+
+* Arquitectura del software
+
+** Estructura del directorio =src/=
+
+#+begin_example
+src/
+|-- main.py               Punto de entrada y CLI
+|-- config.py             Parámetros mediante dataclasses
+|-- studies.py            Orquestación de los estudios
+|-- wave_packet.py        Paquete gaussiano y solución analítica
+|-- potentials.py         Potenciales: delta, barrera, red
+|-- crank_nicolson.py     Evolución temporal por Crank-Nicolson
+|-- analysis.py           Observables físicos
+|-- numerical_analysis.py Error L2 y convergencia
+|-- plotting.py           Figuras estáticas
+|-- animations.py         Animación GIF de la evolución
+|-- output_paths.py       Gestión de directorios de salida
+|-- utils.py              Mallado e impresión de parámetros
+`-- integral_sympy.py     Derivación simbólica de la solución
+#+end_example
+
+** Organización por capas
+
+| Capa | Módulos | Responsabilidad |
+|------+---------+-----------------|
+| Entrada | =main.py= | Lectura de argumentos y despacho de estudios |
+| Configuración | =config.py= | Parámetros tipados y valores por defecto |
+| Núcleo físico | =wave_packet.py=, =potentials.py=, =crank_nicolson.py= | Estado inicial, potencial y evolución |
+| Análisis | =analysis.py=, =numerical_analysis.py= | Observables, error y convergencia |
+| Presentación | =plotting.py=, =animations.py= | Figuras estáticas y animaciones |
+| Infraestructura | =output_paths.py=, =utils.py= | Directorios, mallado y trazabilidad |
+| Orquestación | =studies.py= | Composición de cada experimento |
+| Soporte simbólico | =integral_sympy.py= | Obtención analítica de la solución |
+
+** Dependencias entre módulos
+
+#+begin_example
+main.py
+|-- output_paths.py
+|-- config.py
+|-- utils.py
+`-- studies.py
+    |-- config.py
+    |-- wave_packet.py
+    |-- crank_nicolson.py
+    |-- potentials.py
+    |-- analysis.py
+    |-- numerical_analysis.py
+    |   |-- output_paths.py
+    |   |-- wave_packet.py
+    |   |-- crank_nicolson.py
+    |   `-- config.py
+    `-- plotting.py
+        `-- output_paths.py
+
+animations.py --> output_paths.py
+#+end_example
+
+La dependencia es unidireccional: los módulos de cálculo no conocen la interfaz
+de usuario ni los módulos de presentación. =studies.py= actúa como capa de
+composición y es el único que coordina cálculo, análisis y figuras.
+
+** Flujo de ejecución
+
+1. =main.py= interpreta los argumentos =study=, =--run-id= y =--animate=.
+2. Se crea el directorio de resultados mediante =init_run_directory=.
+3. Se instancian los parámetros con =Parameters= y sus dataclasses.
+4. Se imprimen los parámetros efectivos con =print_parameters=.
+5. Se selecciona la función de estudio correspondiente.
+6. El estudio construye la malla \(x,t\), el potencial y el estado inicial.
+7. =crank_nicolson= evoluciona la función de onda.
+8. =analysis.py= calcula densidades, normalización, momentos y coeficientes.
+9. =numerical_analysis.py= evalúa error y convergencia cuando procede.
+10. =plotting.py= genera las figuras; =animations.py= genera el GIF si se solicita.
+11. Los artefactos quedan en =figures/<run_id>/=.
+
+* Ejecución y flujo de trabajo
+
+** Requisitos
+
+El código está pensado para ejecutarse con Python 3.10 o superior. En el entorno
+de desarrollo actual se ha utilizado Python 3.14. Las dependencias principales
+son:
+
+| Paquete | Uso |
+|---------+-----|
+| =numpy= (>= 2.0) | Álgebra vectorial y =np.trapezoid= |
+| =scipy= | Matrices dispersas y resolución de sistemas |
+| =pandas= | Tablas de parámetros y resultados |
+| =matplotlib= | Figuras y animaciones |
+| =scienceplots= | Estilo de figuras tipo publicación |
+| =sympy= | Derivación simbólica opcional |
+| =pillow= | Escritura de archivos GIF |
+
+** Interfaz de línea de comandos
+
+La ejecución se realiza desde la raíz del proyecto:
+
+#+begin_src sh
+python src/main.py <estudio> [--run-id IDENTIFICADOR] [--animate]
+#+end_src
+
+| Estudio | Descripción | Animación |
+|---------+-------------+-----------|
+| =free= | Partícula libre y validación analítica | No |
+| =barrier= | Barrera rectangular única | Sí |
+| =barrier_height_sweep= | Barrido de altura \(V_0\) | No |
+| =barrier_width_sweep= | Barrido de anchura \(a=x_2-x_1\) | No |
+| =lattice= | Red de barreras equiespaciadas | Sí |
+| =all= | Ejecución conjunta | No implementado |
+
+** Ejemplos de uso
+
+#+begin_src sh
+# Validación con partícula libre
+python src/main.py free
+
+# Barrera única con un identificador legible
+python src/main.py barrier --run-id barrera_v0_1
+
+# Red de barreras con animación
+python src/main.py lattice --animate
+
+# Barridos paramétricos
+python src/main.py barrier_height_sweep --run-id barrido_altura
+python src/main.py barrier_width_sweep --run-id barrido_anchura
+#+end_src
+
+=--animate= solo está permitido para =barrier= y =lattice=. La comprobación se
+realiza después de ejecutar el estudio, por lo que un uso incorrecto calcula
+primero la simulación y después muestra el error de argumentos.
+
+** Flujo de trabajo recomendado
+
+1. *Configurar.* Ajustar los parámetros en =config.py= o mediante una
+   modificación local de las dataclasses.
+2. *Verificar el entorno.* Ejecutar =free= para comprobar que las dependencias
+   y el estilo gráfico están disponibles.
+3. *Converger.* Revisar =convergenciaespacial.pdf= y
+   =convergenciatemporal.pdf= y seleccionar \(\Delta x\), \(\Delta t\).
+4. *Producir.* Ejecutar el estudio científico con un =--run-id= descriptivo.
+5. *Analizar.* Revisar normalización, balance \(R+T+P\), mapas
+   espacio-temporales y curvas de reflexión/transmisión.
+6. *Animar.* Generar el GIF para presentaciones o material divulgativo.
+7. *Archivar.* Conservar el directorio de la ejecución junto con la versión
+   del código y los parámetros impresos.
+
+** Nomenclatura de los directorios de salida
+
+Si no se proporciona =--run-id=, el directorio se nombra con la fecha, la hora
+y el estudio:
+
+#+begin_example
+25102026_17:04_123456_barrier
+#+end_example
+
+Si se proporciona un identificador, se sanea sustituyendo los caracteres no
+admitidos por guiones bajos. Se recomienda usar identificadores estables y
+descriptivos, por ejemplo =barrier_v0_1_dx005=.
+
+* Descripción de módulos
+
+** =config.py=: parámetros del experimento
+
+Define la configuración completa mediante dataclasses. La clase =Parameters=
+agrupa las cuatro categorías y es el contrato que consumen los estudios.
+
+| Clase | Campo | Valor por defecto | Significado |
+|-------+-------+-------------------+-------------|
+| =WavePacketParameters= | =x0= | -10.0 | Centro inicial del paquete |
+| | =k0= | 2.0 | Número de onda central |
+| | =sigma= | 1.0 | Anchura espacial inicial |
+| =GridParameters= | =tf= | 20.0 | Tiempo final |
+| | =xmin= | -40.0 | Extremo izquierdo del dominio |
+| | =xmax= | 90.0 | Extremo derecho del dominio |
+| | =dx_target= | 0.05 | Paso espacial objetivo |
+| | =dt_target= | 0.01 | Paso temporal objetivo |
+| =BarrierParameters= | =V0= | 1.0 | Altura de la barrera |
+| | =x1= | -0.5 | Inicio de la barrera |
+| | =x2= | 0.5 | Final de la barrera |
+| =LatticeParameters= | =n_obstacles= | 5 | Número de barreras |
+| | =gap= | 1.0 | Separación entre barreras |
+
+Los números de puntos se derivan de los pasos objetivo:
+
+\[
+N_x=\left\lceil\frac{x_{\max}-x_{\min}}{\Delta x}\right\rceil+1,
+\qquad
+N_t=\left\lceil\frac{t_f}{\Delta t}\right\rceil+1.
+\]
+
+Con los valores por defecto se obtienen \(N_x=2601\) y \(N_t=2001\). La energía
+media inicial del paquete es \(E_0=k_0^2/2=2\), superior a la altura de barrera
+por defecto \(V_0=1\); los barridos permiten explorar también el régimen
+\(V_0>E_0\).
+
+** =wave_packet.py=: estado inicial y solución analítica
+
+Implementa la ecuación \eqref{eq:analytic} en la función =wave_packet(x, t, x0,
+k0, sigma)=. Se utiliza tanto para construir \(\psi(x,0)\) como para generar la
+solución de referencia en el estudio libre y en los tests de convergencia.
+
+#+begin_src python
+def wave_packet(x, t=0.0, x0=0.0, k0=1.0, sigma=1.0):
+    ...
+    return prefactor * np.exp(exponent + phase)
+#+end_src
+
+La función conserva la forma cerrada y no realiza ninguna integración numérica.
+El cálculo es vectorizado sobre el array =x=.
+
+** =potentials.py=: definición de potenciales
+
+- =delta_dirac(x, V0, x0)=: construye una delta discreta. Compara exactamente
+  ~x == x0~; no se emplea en los estudios actuales.
+- =rectangular_barrier(x, V0, x1, x2)=: define una barrera rectangular e incluye
+  ambos extremos del intervalo.
+- =barrier_lattice(x, V0, x1, x2, n_obstacles, gap)=: construye una red de
+  barreras equiespaciadas como suma de barreras rectangulares.
+
+La red se construye con periodo \(p=(x_2-x_1)+\text{gap}\) y posiciones
+\(x_{1,i}=x_1+ip\), \(x_{2,i}=x_{1,i}+(x_2-x_1)\).
+
+** =crank_nicolson.py=: evolución temporal
+
+Es el núcleo numérico del proyecto. Recibe la malla espacial, la malla
+temporal, el estado inicial y el potencial, y devuelve una matriz compleja de
+forma =(len(t), len(x))= con la función de onda en cada instante.
+
+#+begin_src python
+def crank_nicolson(x, t, psi0, V):
+    ...
+    psi = np.zeros((len(t), len(x)), dtype=complex)
+    psi[0] = psi0
+    ...
+    for i in range(len(t) - 1):
+        psi[i + 1, 1:-1] = spsolve(A, B @ psi[i, 1:-1])
+    return psi
+#+end_src
+
+Características principales:
+
+- Matrices =A= y =B= tridiagonales en formato CSC.
+- Resolución implícita en cada paso temporal.
+- Condiciones de contorno de Dirichlet fijas en los extremos.
+- Coste computacional \(O(N_tN_x)\) y almacenamiento \(O(N_tN_x)\).
+- La parte imaginaria del potencial no se contempla; el esquema conserva la
+  norma salvo errores de discretización.
+
+** =analysis.py=: observables físicos
+
+- =probability_density(psi)=: devuelve la densidad \(\lvert\psi\rvert^2\).
+- =normalization(x, psi)=: integra la densidad y devuelve el vector de normas
+  \(N(t)\).
+- =wavepacket_moments(x, psi)=: calcula la posición media
+  \(\langle x\rangle(t)\) y la anchura \(\sigma_x(t)\).
+- =reflection_transmission(x, psi, x1, x2)=: devuelve \(R\) y \(T\) en \(t_f\).
+- =reflection_transmission_over_time(x, t, psi, x1, x2)=: devuelve las curvas
+  completas \(R(t)\) y \(T(t)\).
+
+Las máscaras espaciales son =x < x1= para la región reflejada y =x > x2= para
+la transmitida. La región interior de la barrera no se incluye en \(R+T\), de
+ahí la necesidad del término \(P_{\text{barrera}}\).
+
+** =numerical_analysis.py=: error y convergencia
+
+Implementa el análisis cuantitativo del método:
+
+1. Calcula el error \(L_2\) frente a la solución analítica en cada instante y
+   la normalización, y los devuelve en =df_analysis=.
+2. Comprueba si el dominio espacial contiene el paquete hasta \(t_f\) usando
+   \(\langle x\rangle(t_f)\) y \(5\sigma_x(t_f)\); si no, emite un aviso.
+3. Realiza un estudio de convergencia espacial variando \(N_x\) con
+   \(N_t\) fijo y usando la solución analítica como referencia.
+4. Realiza un estudio de convergencia temporal variando \(N_t\) con \(N_x\)
+   fijo y una solución de referencia más fina.
+5. Ajusta \(\log(\text{error})\) frente a \(\log(\Delta x)\) o
+   \(\log(\Delta t)\) para estimar el orden \(p\).
+
+| DataFrame | Columnas | Uso |
+|-----------+----------+-----|
+| =df_analysis= | =t=, =error_L2=, =normalization= | Evolución del error y la norma |
+| =df_spatial= | =Nx=, =dx=, =error_L2= | Convergencia espacial |
+| =df_temporal= | =Nt=, =dt=, =error_L2= | Convergencia temporal |
+
+Con la configuración por defecto se emplean \(N_x\in\{325,650,1300,2601\}\)
+para el estudio espacial y \(N_t\in\{250,500,1000,1500,2001\}\) para el
+temporal, con una referencia temporal de \(N_t=4002\). Las figuras generadas
+son =errorL2_t.pdf=, =convergenciaespacial.pdf= y
+=convergenciatemporal.pdf=.
+
+** =plotting.py=: figuras estáticas
+
+Configura el estilo =science= e =ieee= de =scienceplots= y centraliza nombres
+de archivo y tamaños. La función auxiliar =_save_figure= guarda en el
+directorio de la ejecución actual con ~dpi=300~ y ~bbox_inches="tight"~.
+
+- =plot_comparative_sigma_values=: compara \(\sigma_x(t)\) numérica y analítica;
+  genera =comparativesigmavalues.pdf=.
+- =plot_barrier=: representa el perfil inicial, el final y el potencial. Archivo:
+  =barreradepotencial_unidimensional.pdf=.
+- =plot_space_time=: dibuja el mapa de densidad y las curvas de nivel. Archivo:
+  =<caso>_ev_temporal.pdf=.
+- =plot_reflection_transmission=: representa \(R(t)\), \(T(t)\) y \(R+T\). Archivo:
+  =reflection_transmission.pdf=.
+- =plot_barrier_height_sweep=: representa \(R,T\) y el balance frente a \(V_0\);
+  genera =barrido_altura_barrera.pdf=.
+- =plot_barrier_width_sweep=: representa \(R,T\) y el balance frente a la
+  anchura; genera =barrido_anchura_barrera.pdf=.
+
+=plot_wave_packets= y =plot_barrier= son funciones disponibles que no se invocan
+en los estudios actuales. Los mapas espacio-temporales se representan con una
+reducción de resolución exclusivamente visual, sin alterar los datos calculados.
+
+** =animations.py=: animación de la evolución
+
+Genera un GIF con cuatro paneles:
+
+1. Perfil de densidad \(|\psi(x,t)|^2\) y potencial \(V(x)\).
+2. Mapa espacio-temporal que se revela progresivamente.
+3. Reflexión y transmisión frente al tiempo.
+4. Balance \(R(t)+T(t)+P_{\text{región}}(t)\) frente al tiempo.
+
+#+begin_src python
+animate_time_evolution(
+    results,
+    case_name="barrier",
+    max_frames=60,
+    fps=12,
+    dpi=300,
+)
+#+end_src
+
+La función valida la presencia de las claves =x=, =t=, =V=, =probability=,
+=R_t=, =T_t=, =x1= y =x2= en el diccionario de resultados. El progreso se
+muestra en terminal y se registra en un archivo =.log= junto al GIF. Por
+defecto se generan =barrera_animacion.gif= y =red_barreras_animacion.gif=.
+
+** =output_paths.py=: directorios de resultados
+
+Mantiene un estado global con el directorio de la ejecución actual:
+
+- =BASE_FIGURES_DIR= apunta a =<proyecto>/figures=.
+- =init_run_directory(study, run_id)= crea el directorio y lo registra.
+- =get_run_directory()= devuelve el directorio activo o lanza un error si no
+  se ha inicializado.
+
+El uso de estado global simplifica las llamadas desde los módulos de
+presentación, pero implica que una ejecución debe inicializar el directorio
+antes de generar cualquier figura y que no es seguro ejecutar dos estudios
+concurrentes en el mismo proceso.
+
+** =utils.py=: utilidades comunes
+
+- =create_grid(params)=: construye los arrays \(x\) y \(t\) a partir de
+  =GridParameters=.
+- =print_parameters(params, study_name)=: imprime una tabla legible con todos
+  los parámetros de la ejecución.
+
+=create_grid= reproduce la lógica que los estudios implementan actualmente de
+forma directa; su uso sistemático reduciría duplicación.
+
+** =integral_sympy.py=: soporte simbólico
+
+Script auxiliar que define la integral de Fourier del paquete gaussiano,
+
+\[
+\psi(x,t)=\int_{-\infty}^{\infty}
+e^{-(k-k_0)^2/(4\sigma^2)}
+e^{i(kx-\omega t)}\,dk,
+\qquad \omega=\frac{k^2}{2},
+\]
+
+y aplica =sympy.integrate= y =sympy.simplify=. No forma parte del flujo de
+ejecución; sirve para documentar y verificar la forma cerrada
+\eqref{eq:analytic}.
+
+** =studies.py=: orquestación de experimentos
+
+Contiene una función por estudio. Todas comparten el mismo patrón:
+
+1. Construir \(x\) y \(t\).
+2. Construir \(V(x)\) y \(\psi(x,0)\).
+3. Ejecutar =crank_nicolson=.
+4. Calcular observables y diagnosis.
+5. Generar figuras.
+6. Devolver un diccionario con resultados y metadatos.
+
+Las funciones disponibles se resumen a continuación.
+
+- =run_free_particle_study=: partícula libre. Devuelve la malla, \(\psi\), la
+  densidad, la norma, el análisis y las tablas de convergencia.
+- =run_barrier_study=: barrera única. Devuelve la evolución, \(R\), \(T\),
+  \(R(t)\), \(T(t)\) y los parámetros del potencial.
+- =run_barrier_height_sweep=: barrido de altura. Devuelve =V0=, =R=, =T= y
+  =R_plus_T=.
+- =run_barrier_width_sweep=: barrido de anchura. Devuelve =width=, =R=, =T=,
+  =R_plus_T= y =normalization=.
+- =run_barrier_lattice_study=: red de barreras. Devuelve la evolución,
+  \(R\), \(T\), \(R(t)\), \(T(t)\) y los parámetros de la red.
+- =run_all_studies=: agrupación. No implementado actualmente.
+
+** =main.py=: punto de entrada
+
+=main.py= define la interfaz pública del programa. Su única responsabilidad es
+traducir argumentos de línea de comandos a llamadas a =studies.py=, imprimir
+la configuración efectiva y coordinar la animación opcional. No contiene
+cálculo científico.
+
+* Estudios implementados
+
+** Partícula libre (=free=)
+
+*Objetivo.* Validar el núcleo numérico en el caso con solución exacta.
+
+*Procedimiento.* Se construye \(\psi(x,0)\) con \eqref{eq:psi0}, se calcula la
+solución analítica en toda la malla temporal, se evoluciona con \(V=0\) y se
+comparan:
+
+- posición media numérica frente a \(x_0+k_0t\);
+- anchura numérica frente a \eqref{eq:moments};
+- error \(L_2\) frente a la solución analítica;
+- normalización;
+- órdenes de convergencia espacial y temporal.
+
+*Salidas.* Figuras =particula_libre_ev_temporal.pdf=,
+=comparativesigmavalues.pdf=, =errorL2_t.pdf=,
+=convergenciaespacial.pdf= y =convergenciatemporal.pdf=. En terminal se
+imprimen los errores máximos de posición y anchura, la normalización inicial y
+final, y el error \(L_2\) final.
+
+*Claves del diccionario devuelto.* =x=, =t=, =V=, =psi_analytical=,
+=psi_numerical=, =probability=, =normalization=, =analysis=,
+=spatial_convergence=, =temporal_convergence=.
+
+** Barrera rectangular única (=barrier=)
+
+*Objetivo.* Estudiar reflexión, transmisión y efecto túnel en una barrera
+rectangular.
+
+*Procedimiento.* Se define \(V(x)=V_0\) en \([x_1,x_2]\) y cero fuera. Se
+evoluciona el paquete y se calculan \(R\), \(T\), \(R(t)\), \(T(t)\) y la
+probabilidad dentro de la barrera en \(t_f\). Se comprueba
+\(R+T+P_{\text{barrera}}\approx1\).
+
+*Salidas.* =barrera_de_potencial_ev_temporal.pdf= y
+=reflection_transmission.pdf=, además del GIF =barrera_animacion.gif= si se usa
+=--animate=.
+
+*Claves del diccionario devuelto.* =x=, =t=, =V=, =psi=, =probability=,
+=normalization=, =R=, =T=, =R_t=, =T_t=, =x1=, =x2=, =V0=.
+
+** Barrido de altura (=barrier_height_sweep=)
+
+*Objetivo.* Analizar cómo depende la reflexión de la altura de la barrera.
+
+*Procedimiento.* Se recorren los valores
+
+\[
+V_0\in\{0.0,\,0.5,\,1.0,\,1.5,\,2.0,\,2.5,\,3.0,\,4.0\},
+\]
+
+manteniendo fijos \(x_1\), \(x_2\) y el estado inicial. Para cada altura se
+calculan \(R\) y \(T\) en \(t_f\). La figura incluye una línea vertical en
+\(E_0=k_0^2/2\) para separar los regímenes \(V_0<E_0\) y \(V_0>E_0\).
+
+*Salidas.* =barrido_altura_barrera.pdf=.
+
+*Claves del diccionario devuelto.* =V0=, =R=, =T=, =R_plus_T=.
+
+** Barrido de anchura (=barrier_width_sweep=)
+
+*Objetivo.* Analizar la dependencia de la transmisión con la anchura del
+obstáculo.
+
+*Procedimiento.* Se recorren las anchuras
+
+\[
+a\in\{0.25,\,0.5,\,0.75,\,1.0,\,1.5,\,2.0,\,2.5,\,3.0\},
+\]
+
+manteniendo fijo el centro de la barrera y \(V_0\). Para cada anchura se
+calculan \(R\), \(T\) y la normalización final.
+
+*Salidas.* =barrido_anchura_barrera.pdf=.
+
+*Claves del diccionario devuelto.* =width=, =R=, =T=, =R_plus_T=,
+=normalization=, =V0=.
+
+** Red de barreras (=lattice=)
+
+*Objetivo.* Estudiar la transmisión a través de una red periódica de
+obstáculos y el papel de la interferencia entre barreras.
+
+*Procedimiento.* Se construyen =n_obstacles= barreras de anchura
+\(x_2-x_1\) separadas una distancia =gap=. El periodo es
+\(p=(x_2-x_1)+\text{gap}\). Se calculan \(R\) y \(T\) tomando como región
+central los límites exteriores de la red, y se representan los perfiles
+espacio-temporales junto con las posiciones de todas las barreras.
+
+*Salidas.* =red_de_barreras_ev_temporal.pdf=,
+=reflection_transmission.pdf= y, opcionalmente, =red_barreras_animacion.gif=.
+
+*Claves del diccionario devuelto.* =x=, =t=, =V=, =psi=, =probability=,
+=normalization=, =R=, =T=, =R_t=, =T_t=, =x1=, =x2=, =V0=,
+=n_obstacles=, =gap=.
+
+** Ejecución conjunta (=all=)
+
+La opción =all= está declarada en la interfaz, pero =run_all_studies= lanza
+actualmente =NotImplementedError=. El flujo previsto es ejecutar los estudios
+secuencialmente y compartir el directorio de la ejecución. Hasta entonces deben
+lanzarse por separado.
+
+* Validación numérica e interpretación
+
+** Criterios de aceptación
+
+| Criterio | Comprobación esperada |
+|----------+-----------------------|
+| Normalización | \(N(t)\approx1\) durante toda la evolución |
+| Balance con barrera | \(R+T+P_{\text{barrera}}\approx1\) en \(t_f\) |
+| Balance dinámico | \(R(t)+T(t)+P_{\text{región}}(t)\approx1\) |
+| Error \(L_2\) | Decrece al refinar la malla |
+| Orden espacial | \(p\approx2\) en el régimen asintótico |
+| Orden temporal | \(p\approx2\) en el régimen asintótico |
+| Dominio | \(\langle x\rangle(t_f)\pm5\sigma_x(t_f)\subset[x_{\min},x_{\max}]\) |
+
+** Interpretación de la convergencia
+
+El análisis ajusta la pendiente en escala logarítmica. Para un esquema de
+Crank--Nicolson aplicado a este problema lineal se espera un orden próximo a 2
+tanto en espacio como en tiempo. Si la pendiente es inferior, las causas
+habituales son:
+
+- resolución insuficiente para representar el potencial o el paquete;
+- error dominado por la otra variable (por ejemplo, \(\Delta t\) demasiado
+  grande en el estudio espacial);
+- dominio demasiado pequeño que provoca reflexiones espurias en las fronteras;
+- régimen todavía no asintótico, con pocos puntos por longitud de onda.
+
+** Conservación de la probabilidad
+
+El esquema es conservativo en el sentido de que no introduce disipación
+artificial. Las pequeñas desviaciones de la unidad proceden de la
+discretización espacial, de la integración trapezoidal y de las condiciones de
+contorno. Un descenso sistemático de \(N(t)\) o un crecimiento anómalo de
+\(R+T\) son indicadores de una malla inadecuada o de un dominio insuficiente.
+
+** Lectura de las figuras
+
+- *Mapa espacio-temporal:* la traza diagonal indica propagación; la aparición
+  de una rama reflejada y otra transmitida señala la interacción con el
+  potencial.
+- *Curvas \(R(t)\), \(T(t)\):* deben estabilizarse cuando el paquete se aleja de
+  la región de dispersión.
+- *Barridos:* permiten identificar umbrales y oscilaciones resonantes en la red.
+- *Convergencia:* una recta de pendiente constante en escala logarítmica indica
+  comportamiento asintótico.
+
+* Artefactos generados
+
+Cada ejecución crea un directorio en =figures/=:
+
+#+begin_example
+figures/
+`-- <run_id>/
+    |-- particula_libre_ev_temporal.pdf
+    |-- comparativesigmavalues.pdf
+    |-- errorL2_t.pdf
+    |-- convergenciaespacial.pdf
+    |-- convergenciatemporal.pdf
+    |-- barrera_de_potencial_ev_temporal.pdf
+    |-- reflection_transmission.pdf
+    |-- barrido_altura_barrera.pdf
+    |-- barrido_anchura_barrera.pdf
+    |-- red_de_barreras_ev_temporal.pdf
+    |-- barrera_animacion.gif
+    |-- barrera_animacion.log
+    |-- red_barreras_animacion.gif
+    `-- red_barreras_animacion.log
+#+end_example
+
+No todos los archivos aparecen en todos los estudios; la lista siguiente resume
+la correspondencia.
+
+- =free=:
+  - =particula_libre_ev_temporal.pdf=: densidad y curvas de nivel.
+  - =comparativesigmavalues.pdf=: anchura numérica frente a la analítica.
+  - =errorL2_t.pdf=: error frente al tiempo.
+  - =convergenciaespacial.pdf=: error frente a \(\Delta x\).
+  - =convergenciatemporal.pdf=: error frente a \(\Delta t\).
+- =barrier=:
+  - =barrera_de_potencial_ev_temporal.pdf=: evolución con barrera.
+  - =reflection_transmission.pdf=: \(R(t)\), \(T(t)\) y \(R+T\).
+  - =barrera_animacion.gif=: animación opcional de cuatro paneles.
+- =barrier_height_sweep=:
+  - =barrido_altura_barrera.pdf=: \(R,T\) frente a \(V_0\).
+- =barrier_width_sweep=:
+  - =barrido_anchura_barrera.pdf=: \(R,T\) frente a la anchura.
+- =lattice=:
+  - =red_de_barreras_ev_temporal.pdf=: evolución en la red.
+  - =reflection_transmission.pdf=: \(R(t)\), \(T(t)\) y \(R+T\).
+  - =red_barreras_animacion.gif=: animación opcional de la red.
+
+** Galería de resultados
+
+#+CAPTION: Evolución temporal de la densidad de probabilidad para la partícula libre.
+#+NAME: fig:free
+[[file:../figures/particula_libre_ev_temporal.pdf]]
+
+#+CAPTION: Convergencia espacial del error \(L_2\).
+#+NAME: fig:conv-espacial
+[[file:../figures/convergenciaespacial.pdf]]
+
+#+CAPTION: Convergencia temporal del error \(L_2\).
+#+NAME: fig:conv-temporal
+[[file:../figures/convergenciatemporal.pdf]]
+
+#+CAPTION: Reflexión y transmisión en una barrera rectangular.
+#+NAME: fig:reflection
+[[file:../figures/reflection_transmission.pdf]]
+
+#+CAPTION: Evolución del paquete a través de una red de barreras.
+#+NAME: fig:lattice
+[[file:../figures/red_de_barreras_ev_temporal.pdf]]
+
+* Dependencias, entorno y reproducibilidad
+
+** Entorno de ejecución
+
+- Python 3.10 o superior; probado con Python 3.14.
+- ~numpy>=2.0~ por el uso de =np.trapezoid=.
+- =scipy=, =pandas=, =matplotlib=, =scienceplots=, =sympy= y =pillow=.
+- El paquete se ejecuta como script (=python src/main.py=), no como paquete
+  instalable. Los imports son absolutos dentro de =src/=.
+- No se utilizan números aleatorios; los resultados son deterministas para una
+  misma configuración y versión de las dependencias.
+
+** Reproducibilidad
+
+Para reproducir un resultado se recomienda conservar:
+
+1. El =run_id= y el contenido del directorio de salida.
+2. La salida de =print_parameters=, que refleja la configuración efectiva.
+3. La versión del código (=git commit=) y las versiones de las dependencias.
+4. El log de la animación, que incluye fecha, caso, resolución y tiempo de
+   generación.
+
+** Limitaciones de portabilidad
+
+- El nombre de directorio generado automáticamente contiene =:=, lo que puede
+  ser problemático en sistemas de archivos que no lo admiten. Se recomienda usar
+  =--run-id= cuando se trabaje en esos entornos.
+- La ruta del =SETUPFILE= de este documento es absoluta y específica del
+  equipo actual; si se mueve el proyecto, debe actualizarse.
+- El estilo =scienceplots= debe estar instalado; de lo contrario, la importación
+  de =plotting.py= falla.
+
+* Limitaciones y deuda técnica
+
+La siguiente lista recoge los puntos detectados en la revisión del código. Se
+incluyen para facilitar el mantenimiento y no afectan a la validez conceptual
+del método.
+
+- *Alta. =PATH_FIGURES= sin definir en =numerical_analysis.py=.* El estudio
+  =free= falla al llegar a la figura del error. Acción: sustituir por
+  =get_run_directory()=.
+- *Alta. =PATH_FIGURES= sin definir en varias funciones de =plotting.py=.*
+  Fallan =plot_comparative_sigma_values= y los barridos. Acción: migrar todas
+  las funciones a =_save_figure=.
+- *Alta. =--animate= se valida después de ejecutar el estudio.* Un uso
+  incorrecto calcula toda la simulación antes de mostrar el error. Acción:
+  validar los argumentos antes del despacho.
+- *Media. =run_all_studies= lanza =NotImplementedError=.* La opción =all= no es
+  funcional. Acción: implementar la secuencia o retirar la opción.
+- *Media. =create_grid= no se usa en =studies.py=.* Existe duplicación en la
+  construcción de mallas. Acción: centralizar en =utils.create_grid=.
+- *Media. =_save_figure= anota ~-> Path~ sin importar =Path=.* En Python
+  anterior a 3.14 la importación falla. Acción: añadir
+  =from pathlib import Path=.
+- *Media. Ausencia de tests automatizados.* Pueden aparecer regresiones
+  silenciosas en cálculos y figuras. Acción: añadir tests de norma, balance y
+  convergencia.
+- *Baja. ~x = np.linspace(exponent, phase)~ en =wave_packet.py=.* Cálculo
+  redundante que no se utiliza. Acción: eliminar la línea.
+- *Baja. =delta_dirac= compara ~x == x0~.* Poco robusto con mallas flotantes.
+  Acción: usar una delta regularizada o eliminar la función.
+- *Baja. Bloque duplicado de =output_path= en =animations.py=.* Código muerto.
+  Acción: simplificar la resolución de rutas.
+- *Baja. Importaciones duplicadas y no usadas en =main.py=.* Ruido y
+  mantenimiento. Acción: limpiar los imports.
+- *Baja. El paquete no tiene =__init__.py=.* No se puede importar como paquete.
+  Acción: añadir la estructura de paquete si se requiere.
+
+** Observación sobre el estado actual
+
+Con las dependencias instaladas, los flujos de =barrier= y =lattice= están
+completos de extremo a extremo. Los flujos de =free=, =barrier_height_sweep= y
+=barrier_width_sweep= requieren resolver las referencias a =PATH_FIGURES=
+indicadas arriba antes de poder generar sus figuras sin error.
+
+* Exportación del documento
+
+** Desde Emacs
+
+| Formato | Atajo | Comando |
+|---------+-------+---------|
+| PDF | =C-c C-e l o= | Exporta y abre el PDF |
+| PDF sin abrir | =C-c C-e l p= | Genera el PDF |
+| HTML | =C-c C-e h h= | Genera HTML con MathJax |
+| ODT | =C-c C-e o o= | Genera un documento ODT |
+
+** Desde la línea de comandos
+
+#+begin_src sh
+# PDF
+emacs --batch -l org --eval \
+  '(progn (find-file "docs/documentacion_src.org") (org-latex-export-to-pdf))'
+
+# HTML
+emacs --batch -l org --eval \
+  '(progn (find-file "docs/documentacion_src.org") (org-html-export-to-html))'
+#+end_src
+
+El PDF utiliza la plantilla indicada en =#+SETUPFILE=, con tipografía, márgenes,
+cabecera y portada coherentes con el resto de la memoria. Para HTML se incluye
+un estilo CSS embebido que mejora la legibilidad; las figuras en PDF no se
+muestran en HTML, por lo que conviene exportar a PDF para la versión final o
+convertir las figuras a PNG si se necesita una versión web.
+
+* Conclusiones
+
+El módulo =src= constituye una implementación coherente y modular de un
+simulador de la ecuación de Schrödinger unidimensional. La separación entre
+configuración, cálculo, análisis y presentación facilita la extensión del
+código y la interpretación de los resultados. La validación con la solución
+analítica, el estudio de convergencia y la comprobación del balance de
+probabilidad proporcionan un marco sólido para aceptar los resultados
+numéricos. Las mejoras pendientes se concentran en la unificación de la gestión
+de rutas de salida, la eliminación de duplicaciones y la incorporación de tests
+automáticos.
+
+* Apéndice: contrato de resultados
+
+- =free=: =x=, =t=, =V=, =psi_analytical=, =psi_numerical=,
+  =probability=, =normalization=, =analysis=, =spatial_convergence=,
+  =temporal_convergence=.
+- =barrier=: =x=, =t=, =V=, =psi=, =probability=, =normalization=, =R=,
+  =T=, =R_t=, =T_t=, =x1=, =x2=, =V0=.
+- =barrier_height_sweep=: =V0=, =R=, =T=, =R_plus_T=.
+- =barrier_width_sweep=: =width=, =R=, =T=, =R_plus_T=, =normalization=,
+  =V0=.
+- =lattice=: =x=, =t=, =V=, =psi=, =probability=, =normalization=, =R=,
+  =T=, =R_t=, =T_t=, =x1=, =x2=, =V0=, =n_obstacles=, =gap=.
+
+Las funciones de animación consumen directamente estos diccionarios; cualquier
+cambio en las claves debe reflejarse en =animations.py= y en este apéndice.

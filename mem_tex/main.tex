@@ -1,0 +1,377 @@
+% Created 2026-10-25 dom 19:11
+% Intended LaTeX compiler: pdflatex
+\documentclass[article, 12pt]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{longtable}
+\usepackage{wrapfig}
+\usepackage{rotating}
+\usepackage[normalem]{ulem}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{capt-of}
+\usepackage{hyperref}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish]{babel}
+\usepackage{amsmath,amsthm,amsfonts,amssymb,amscd}
+\usepackage{multirow,booktabs}
+\usepackage[table]{xcolor}
+\usepackage{fullpage}
+\usepackage{lastpage}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{mathrsfs}
+\usepackage{wrapfig}
+\usepackage{setspace}
+\usepackage{calc}
+\usepackage{multicol}
+\usepackage{cancel}
+\usepackage{empheq}
+\usepackage{framed}
+\usepackage[most]{tcolorbox}
+\usepackage[margin=3cm]{geometry}
+\usepackage{hyperref}
+\usepackage{graphicx}
+\usepackage{titling}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{12pt}
+\colorlet{shadecolor}{orange!15}
+\theoremstyle{definition}
+\newtheorem{defn}{Definition}
+\newtheorem{reg}{Rule}
+\newtheorem{exer}{Exercise}
+\newtheorem{note}{Note}
+\date{}
+\pretitle{\begin{center}\LARGE\bfseries}
+\posttitle{\par\vspace{0.8cm}\includegraphics[width=0.40\textwidth]{/home/alvaro/Descargas/Logo_Universidad_de_Oviedo_centrado.jpg}\end{center}}
+\author{Álvaro Cortina Piedra}
+\date{}
+\title{Simulación numérica de la ecuación de Schrödinger dependiente del tiempo}
+\hypersetup{
+ pdfauthor={Álvaro Cortina Piedra},
+ pdftitle={Simulación numérica de la ecuación de Schrödinger dependiente del tiempo},
+ pdfkeywords={},
+ pdfsubject={},
+ pdfcreator={},
+ pdflang={Spanish}}
+\begin{document}
+
+\maketitle
+\tableofcontents
+
+\section{Introducción}
+\label{sec:org500c02a}
+
+La ecuación de Schrödinger constituye uno de los pilares fundamentales de la mecánica cuántica, ya que permite describir la evolución temporal del estado cuántico de un sistema. A diferencia de la mecánica clásica, en la descripción cuántica el estado del sistema viene dado por una función de onda \(\psi(r,t)\) a partir de la cual pueden obtenerse las probabilidades asociadas a las distintas magnitudes físicas observables.
+
+La resolución exacta de la ecuación de Schrödinger solo es posible para un conjunto relativamente reducido de sistemas. En problemas más generales resulta necesario recurrir a métodos numéricos que permitan aproximar la evolución de la función de onda. El desarrollo de herramientas de cálculo científico basadas en Python proporciona un entorno adecuado para implementar y analizar estos métodos, permitiendo además estudiar de forma sistemática su estabilidad, precisión y convergencia.
+
+En este trabajo se estudia la resolución numérica de la ecuación de Schrödinger dependiente del tiempo mediante un método de diferencias finitas basado en el esquema de Crank--Nicolson. Como problema de referencia se considera la evolución de un paquete de ondas gaussiano correspondiente a una partícula libre en una dimensión. Este sistema dispone de una solución analítica conocida, lo que permite validar la implementación numérica y estudiar cuantitativamente el error cometido.
+
+A partir de este problema se analiza la conservación de la normalización de la función de onda, la evolución de su posición media y de su anchura, así como la convergencia del método respecto a las discretizaciones espacial y temporal. Finalmente, el planteamiento constituye una base sobre la que  se introducirán potenciales externos que conformarán barreras únicas o redes de barreras, observando como se comporta el paquete inicial al alcanzar a estos elementos y como surge el efecto de túnel cuántico.
+\section{Fundamento teórico}
+\label{sec:org4245034}
+
+\subsection{Ecuación de Schrödinger dependiente del tiempo}
+\label{sec:orgd7e04f6}
+
+La evolución temporal de un sistema cuántico no relativista viene determinada por la ecuación de Schrödinger dependiente del tiempo,
+
+\begin{equation}
+\label{eq:schrodinger-time-depend}
+i \hbar \frac{\partial}{\partial t} \psi(\mathbf{r},t) =
+\left[
+-\frac{\hbar^2}{2\mu}\nabla^2 + V(\mathbf{r},t)
+\right]\psi(\mathbf{r},t).
+\end{equation}
+
+donde \(\psi(r,t)\) es la función de onda del sistema, \(\hbar\) es la constante de Planck reducida, \(\mu\) representa la masa de la partícula y \(V(\mathbf{r},t)\) es el potencial externo.
+
+El módulo cuadrado de la función de onda,
+\[
+\|\psi(\mathbf{r},t)\|^2,
+\]
+
+se interpreta como una densidad de probabilidad. Por tanto, la normalización de la función de onda debe satisfacer
+
+\begin{equation}
+\label{eq:normalization}
+\int |\psi(\mathbf{r},t)|^2\ d\mathbf{r}=1.
+\end{equation}
+
+La condición de normalización constituye una de las magnitudes empleadas posteriormente para comprobar el comportamiento de la solución numérica.
+\subsection{Ecuación en una dimensión}
+\label{sec:orgc8f38be}
+
+Para simplificar el problema se considera una única coordenada espacial \(x\). En este caso, el operador laplaciano se reduce a una segunda derivada espacial,
+
+\[
+\nabla^2 \longrightarrow \frac{\partial^2}{\partial x^2},
+\]
+
+y la ecuación de Schrödinger adopta la forma
+
+\begin{equation}
+\label{eq:schrodinger-1d}
+i\hbar\frac{\partial \psi(x,t)}{\partial t} =
+\left[
+-\frac{\hbar^2}{2\mu}
+\frac{\partial^2}{\partial x^2}
++
+V(x,t)
+\right]\psi(x,t).
+\end{equation}
+
+En primer lugar se estudia el caso de una partícula libre, para el cual el potencial es nulo para todo \(x\) y \(t\):
+
+\[
+V(x,t)=0.
+\]
+
+La ecuación queda entonces
+
+\begin{equation}
+\label{eq:schrodinger-free}
+i\hbar\frac{\partial \psi(x,t)}{\partial t}=
+-\frac{\hbar^2}{2\mu}
+\frac{\partial^2 \psi(x,t)}{\partial x^2}.
+\end{equation}
+\subsection{Sistema de unidades, onda plana y relación de dispersión}
+\label{sec:org7b77b9f}
+
+Para simplificar la implementación numérica se emplea un sistema de unidades reducido en el que
+
+\[
+\hbar = 1,
+\qquad
+\mu = 1.
+\]
+
+Con esta elección, la ecuación anterior se expresa como
+
+\begin{equation}
+\label{eq:schrodinger-dimensionless}
+i\frac{\partial \psi}{\partial t}=
+-\frac{1}{2}
+\frac{\partial^2\psi}{\partial x^2}
++
+V(x,t)\psi.
+\end{equation}
+
+Para la partícula libre,
+
+\begin{equation}
+\label{eq:schrodinger-dimensionless-free}
+i\frac{\partial \psi}{\partial t}=
+-\frac{1}{2}
+\frac{\partial^2\psi}{\partial x^2}.
+\end{equation}
+
+Esta forma adimensional es la utilizada en la implementación numérica.
+
+Una solución elemental de la ecuación para una partícula libre es una onda plana de la forma
+
+\begin{equation}
+\label{eq:plane-wave}
+\psi_k(x,t)=
+A e^{i(kx-\omega t)},
+\end{equation}
+
+donde \(k\) es el número de onda, \(\omega\) es la frecuencia angular y \(A\) es una constante de amplitud. Sustituyendo esta expresión en la ecuación de Schrödinger se obtiene la relación de dispersión
+
+\begin{equation}
+\label{eq:dispersion}
+\omega(k)=\frac{k^2}{2},
+\end{equation}
+
+en las unidades empleadas.
+
+Sin embargo, una onda plana no representa una partícula localizada espacialmente. Para construir un estado localizado es necesario combinar ondas planas con distintos valores de \(k\).
+\subsection{Paquete de ondas gaussiano}
+\label{sec:orgb229496}
+
+Por el anterior motivo, se considera una superposición de ondas planas cuyos
+coeficientes presentan una distribución gaussiana alrededor de un número de onda
+central \(k_{0}\). El paquete de ondas inicial puede escribirse como
+
+\begin{equation}
+\label{eq:gaussian-initial}
+\psi(x,0)=
+\frac{1}{(2\pi\sigma^2)^{1/4}}
+\exp\left[
+-\frac{(x-x_0)^2}{4\sigma^2}
+\right]
+\exp(ik_0x),
+\end{equation}
+
+donde \(x_{0}\) representa la posición inicial del centro del paquete, \(k_{0}\) su número de onda central y \(\sigma\) caracteriza su anchura espacial.
+
+La elección de esta distribución gaussiana es de gran utilidad: permite disponer de una solución analítica y, al mismo tiempo, proporciona un estado inicial localizado que evoluciona de forma no trivial.
+
+La solución analítica correspondiente a una partícula libre puede expresarse como
+
+\begin{equation}
+\label{eq:gaussian-solution}
+\psi(x,t)=
+\frac{1}{(2\pi\sigma^2)^{1/4}}
+\frac{1}{\sqrt{1+\frac{it}{2\sigma^2}}}
+\exp\left[
+-\frac{(x-x_0-k_0t)^2}
+{4\sigma^2\left(1+\frac{it}{2\sigma^2}\right)}
+\right]
+\exp\left[
+i\left(k_0x-\frac{k_0^2t}{2}\right)
+\right].
+\end{equation}
+
+Esta solución permite utilizar el problema de la partícula libre como referencia para evaluar la precisión del método numérico.
+
+En particular, la posición media del paquete evoluciona según
+
+\begin{equation}
+\label{eq:mean-position}
+\langle x\rangle(t)=x_0+k_0t,
+\end{equation}
+
+mientras que su anchura aumenta con el tiempo de acuerdo con
+
+\begin{equation}
+\label{eq:wavepacket-width}
+\sigma_x(t)=
+\sigma
+\sqrt{
+1+\frac{t^2}{4\sigma^4}
+}.
+\end{equation}
+\subsection{Discretización numérica. Esquema de Crank--Nicolson}
+\label{sec:orgb743f9b}
+
+Para resolver numéricamente la ecuación se discretizan las variables espacial y temporal mediante una malla regular,
+
+\[
+x_j=x_0+j\Delta x,
+\qquad
+t^n=n\Delta t.
+\]
+
+La segunda derivada espacial se aproxima mediante un esquema de diferencias finitas centradas,
+
+\begin{equation}
+\label{eq:second-derivative}
+\frac{\partial^2\psi}{\partial x^2}
+\approx
+\frac{
+\psi_{j+1}^n
+-2\psi_j^n
++\psi_{j-1}^n
+}{\Delta x^2}.
+\end{equation}
+
+Para la evolución temporal se emplea el método de Crank--Nicolson, que realiza una media entre la expresión espacial evaluada en los instantes \(t^n\) y \(t^{n+1}\). Aplicado a la ecuación de Schrödinger libre,
+
+\begin{equation}
+\label{eq:crank-nicolson}
+i
+\frac{
+\psi_j^{n+1}-\psi_j^n
+}{\Delta t}=
+-\frac{1}{4}
+\left[
+\frac{
+\psi_{j+1}^{n+1}
+-2\psi_j^{n+1}
++\psi_{j-1}^{n+1}
+}{\Delta x^2}
++
+\frac{
+\psi_{j+1}^{n}
+-2\psi_j^{n}
++\psi_{j-1}^{n}
+}{\Delta x^2}
+\right].
+\end{equation}
+
+Definiendo
+
+\[
+r=\frac{\Delta t}{4\Delta x^2},
+\]
+
+la ecuación puede reorganizarse en forma matricial como
+
+\begin{equation}
+A\boldsymbol{\psi}^{,n+1}=
+B\boldsymbol{\psi}^{,n},
+\label{eq:matrix-system}
+\end{equation}
+
+donde \(A\) y \(B\) son matrices tridiagonales construidas a partir de los términos de
+la discretización espacial. En cada paso temporal, la resolución del sistema
+lineal permite obtener el estado \(\boldsymbol{\psi}^{\,n+1}\) a partir del estado conocido \(\boldsymbol{\psi}^{\,n}\). La
+estructura matricial resultante hace que Crank--Nicolson sea uno de los métodos
+más ampliamente empleados para este problema, ya que permite realizar una
+evolución temporal estable manteniendo además una buena precisión espacial y
+temporal.
+
+En el estudio se buscará obtener una convergencia adecuada de los métodos
+numéricos antes de aceptar los resultados como positivos.  Para ello, se
+empleará un estudio de los errores \(L_{2}\) entre solución analítica de la
+ecuación de Schrödinger \eqref{eq:gaussian-solution} y la solución obtenida por
+Crank--Nicolson.
+\section{Implementación, análisis y discusión de resultados}
+\label{sec:orgc0fe048}
+\subsection{Partícula libre}
+\label{sec:orgb23dbd5}
+El primer caso de estudio será el de la partícula libre para el cual el potencial es nulo para todo \(x\) y \(t\). Como se ha visto anteriormente, la ecuación de Schrödinger en este caso se reduce a la ecuación \eqref{eq:schrodinger-free}. Se introducirán, a continuación, aspectos relevantes relativos al código.
+
+El primero de ellos será la definición de parámetros. Para ello, se ha optado por definir todos los valores necesarios para la correcta ejecución de los distintos estudios sobre una estructura de \texttt{dataclasses} y en un fichero aparte llamado \texttt{config.py}. Esta decisión se fundamenta en simplificar al máximo posible los argumentos de entrada de las distintas funciones que se construyan. Idealmente, los parámetros de entrada se definirán exclusivamente sobre este archivo. Se presentan las principales \textit{dataclasses} con sus valores por defecto y el significado de cada una de ellas en la siguiente Tabla \ref{tab:parametros}:
+
+\begin{table}[htbp]
+\caption{\label{tab:parametros}Parámetros de configuración de las simulaciones numéricas}
+\centering
+\begin{tabular}{llrl}
+Clase & Campo & Valor por defecto & Significado\\
+\hline
+\texttt{WavePacketParameters} & \texttt{x0} & -10.0 & Centro inicial del paquete\\
+ & \texttt{k0} & 2.0 & Número de onda central\\
+ & \texttt{sigma} & 1.0 & Anchura espacial inicial\\
+\texttt{GridParameters} & \texttt{tf} & 20.0 & Tiempo final\\
+ & \texttt{xmin} & -40.0 & Extremo izquierdo del dominio\\
+ & \texttt{xmax} & 90.0 & Extremo derecho del dominio\\
+ & \texttt{dx\_target} & 0.05 & Paso espacial objetivo\\
+ & \texttt{dt\_target} & 0.01 & Paso temporal objetivo\\
+\texttt{BarrierParameters} & \texttt{V0} & 1.0 & Altura de la barrera\\
+ & \texttt{x1} & -0.5 & Inicio de la barrera\\
+ & \texttt{x2} & 0.5 & Final de la barrera\\
+\texttt{LatticeParameters} & \texttt{n\_obstacles} & 5 & Número de barreras\\
+ & \texttt{gap} & 1.0 & Separación entre barreras\\
+\end{tabular}
+\end{table}
+\subsection{Pozo de potencial, barrera única}
+\label{sec:orgdfbebc9}
+\subsection{Red de barreras}
+\label{sec:org258b63e}
+
+\begin{verbatim}
+import numpy as np
+x = np.linspace(0,10)
+print(x)
+\end{verbatim}
+
+\begin{figure}[htbp]
+  \centering \includegraphics[width=\linewidth]{../figures/red_de_barreras_ev_temporal.pdf}
+  \caption{Red de barreras}
+  \label{fig:red-de-barreras}
+\end{figure}
+
+
+\begin{figure}[htbp]
+  \centering \includegraphics[width=\linewidth]{../figures/reflection_transmission.pdf}
+  \caption{Reflexión y transmisión.}
+  \label{fig:red-de-barreras_reflexionytransmision}
+\end{figure}
+\section{Conclusiones}
+\label{sec:org6b61ed8}
+\end{document}
