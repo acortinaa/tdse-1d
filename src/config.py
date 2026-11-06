@@ -1,7 +1,9 @@
 """Definición de parámetros de los distintos estudios"""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from math import ceil
+from pathlib import Path
+import re
 
 
 @dataclass
@@ -65,3 +67,160 @@ class Parameters:
     grid: GridParameters
     barrier: BarrierParameters
     lattice: LatticeParameters
+
+
+_PARAMETER_CLASSES = {
+    "wave_packet": WavePacketParameters,
+    "grid": GridParameters,
+    "barrier": BarrierParameters,
+    "lattice": LatticeParameters,
+}
+
+_ALLOWED_SUFFIXES = {".xyz", ".csv", ".txt"}
+
+_HEADER_KEYS = {"parameter", "parametro", "parámetro", "name", "nombre", "key", "clave"}
+_HEADER_VALUES = {"value", "valor"}
+
+
+def default_parameters() -> Parameters:
+    """Devuelve una configuración completa con los valores por defecto."""
+
+    return Parameters(
+        wave_packet=WavePacketParameters(),
+        grid=GridParameters(),
+        barrier=BarrierParameters(),
+        lattice=LatticeParameters(),
+    )
+
+
+def _resolve_parameter(key: str, section: str | None) -> tuple[str, str]:
+    """Traduce una clave del archivo a (categoría, campo) de la dataclass."""
+
+    key = key.strip()
+
+    if section and "." not in key:
+        key = f"{section}.{key}"
+
+    if "." in key:
+        category, field_name = key.split(".", 1)
+        category = category.strip()
+    else:
+        category = None
+        field_name = key
+
+    for candidate, parameter_class in _PARAMETER_CLASSES.items():
+        if category is not None and category != candidate:
+            continue
+
+        for parameter in fields(parameter_class):
+            if parameter.name.lower() == field_name.lower():
+                return candidate, parameter.name
+
+    if category is None:
+        raise ValueError(f"parámetro desconocido: '{key}'")
+
+    raise ValueError(f"parámetro desconocido: '{category}.{field_name}'")
+
+
+def _convert_value(raw_value: str, current_value) -> object:
+    """Convierte el texto leído al tipo del valor actual del campo."""
+
+    value = raw_value.strip().strip("\"'")
+
+    if isinstance(current_value, bool):
+        return value.lower() in {"1", "true", "yes", "si", "sí"}
+
+    if isinstance(current_value, int):
+        return int(value)
+
+    if isinstance(current_value, float):
+        return float(value)
+
+    if isinstance(current_value, tuple):
+        value = value.strip("()[]")
+        parts = [part for part in re.split(r"[\s,;]+", value) if part]
+        return tuple(float(part) for part in parts)
+
+    return value
+
+
+def _read_parameter_file(path: Path):
+    """Genera (línea, sección, clave, valor) a partir del archivo de parámetros."""
+
+    section = None
+
+    for line_number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        line = line.strip()
+
+        if not line or line.startswith(("#", "//", ";")):
+            continue
+
+        if line.startswith("[") and line.endswith("]"):
+            section = line[1:-1].strip()
+            continue
+
+        if "," in line and "=" not in line and ":" not in line:
+            key, value = line.split(",", 1)
+        elif "=" in line:
+            key, value = line.split("=", 1)
+        elif ":" in line:
+            key, value = line.split(":", 1)
+        else:
+            parts = line.split(None, 1)
+
+            if len(parts) != 2:
+                raise ValueError(
+                    f"{path}:{line_number}: no se reconoce la línea '{line}'"
+                )
+
+            key, value = parts
+
+        key = key.strip()
+        yield line_number, section, key, value.strip()
+
+        if "." in key:
+            section = None
+
+
+def load_parameters(path: str | Path, base: Parameters | None = None) -> Parameters:
+    """Lee un archivo .xyz, .csv o .txt y sobreescribe los parámetros indicados."""
+
+    path = Path(path)
+
+    if not path.exists():
+        raise ValueError(f"no existe el archivo de parámetros: {path}")
+
+    if path.suffix.lower() not in _ALLOWED_SUFFIXES:
+        raise ValueError(
+            "el archivo de parámetros debe tener extensión .xyz, .csv o .txt"
+        )
+
+    params = base or default_parameters()
+    values = {
+        category: {
+            parameter.name: getattr(getattr(params, category), parameter.name)
+            for parameter in fields(parameter_class)
+        }
+        for category, parameter_class in _PARAMETER_CLASSES.items()
+    }
+
+    for line_number, section, key, raw_value in _read_parameter_file(path):
+        if (
+            key.lower() in _HEADER_KEYS
+            and raw_value.lower() in _HEADER_VALUES
+        ):
+            continue
+
+        try:
+            category, field_name = _resolve_parameter(key, section)
+            current_value = getattr(getattr(params, category), field_name)
+            values[category][field_name] = _convert_value(raw_value, current_value)
+        except ValueError as error:
+            raise ValueError(f"{path}:{line_number}: {error}") from error
+
+    return Parameters(
+        **{
+            category: parameter_class(**values[category])
+            for category, parameter_class in _PARAMETER_CLASSES.items()
+        }
+    )
