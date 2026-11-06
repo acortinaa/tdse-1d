@@ -1,0 +1,13 @@
+\babel@toc {spanish}{}\relax 
+\contentsline {section}{\numberline {1}Introducción}{1}{section.1}%
+\contentsline {section}{\numberline {2}Fundamento teórico}{2}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Ecuación de Schrödinger dependiente del tiempo}{2}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}Ecuación en una dimensión}{2}{subsection.2.2}%
+\contentsline {subsection}{\numberline {2.3}Sistema de unidades, onda plana y relación de dispersión}{3}{subsection.2.3}%
+\contentsline {subsection}{\numberline {2.4}Paquete de ondas gaussiano}{4}{subsection.2.4}%
+\contentsline {subsection}{\numberline {2.5}Discretización numérica. Esquema de Crank--Nicolson}{4}{subsection.2.5}%
+\contentsline {section}{\numberline {3}Implementación, análisis y discusión de resultados}{5}{section.3}%
+\contentsline {subsection}{\numberline {3.1}Partícula libre}{5}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}Pozo de potencial, barrera única}{6}{subsection.3.2}%
+\contentsline {subsection}{\numberline {3.3}Red de barreras}{6}{subsection.3.3}%
+\contentsline {section}{\numberline {4}Conclusiones}{6}{section.4}%

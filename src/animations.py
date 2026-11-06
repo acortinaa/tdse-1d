@@ -70,7 +70,7 @@ def animate_time_evolution(
 
     # Comprobamos que disponemos de los datos necesarios
     required = ("x", "t", "V", "probability", "R_t", "T_t", "x1", "x2")
-    missing = [key for key in required if key not in results]
+    missing = [key for key in required if key not in results]    # lista de datos faltantes
     if missing:
         raise KeyError(f"Faltan resultados necesarios para la animación: {missing}")
 
@@ -84,7 +84,7 @@ def animate_time_evolution(
     x1 = float(results["x1"])
     x2 = float(results["x2"])
 
-    # Comprobaciones básicas
+    # Comprobaciones básicas antes de animar
     if probability.shape != (len(t), len(x)):
         raise ValueError("La forma de probability debe ser (len(t), len(x)).")
     if V.shape != x.shape:
@@ -100,17 +100,17 @@ def animate_time_evolution(
 
     # Garantizamos la extensión GIF
     if output_path.suffix.lower() != ".gif":
-        output_path = output_path.with_suffix(".gif")
+        output_path = output_path.with_suffix(".gif")   # añadimos extensión .gif
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
     log_path = output_path.with_suffix(".log")
 
     # Elegimos los instantes que se renderizarán
-    frames = np.unique(np.linspace(0, len(t) - 1, min(max_frames, len(t)), dtype=int))
+    frames = np.unique(np.linspace(0, len(t) - 1, min(max_frames, len(t)), dtype=int))    # garantizamos orden y unicidad en el array de frames
     total_frames = len(frames)
 
     # Reducimos la resolución de las curvas exclusivamente para visualizar
-    profile_step = max(1, len(x) // 2500)
+    profile_step = max(1, len(x) // 2500)   # cota máxima
     x_profile = x[::profile_step]
     V_profile = V[::profile_step]
     probability_profile = probability[:, ::profile_step]
@@ -120,13 +120,16 @@ def animate_time_evolution(
     t_indices = np.unique(np.linspace(0, len(t) - 1, min(400, len(t)), dtype=int))
     x_map = x[x_indices]
     t_map = t[t_indices]
-    probability_map = probability[np.ix_(t_indices, x_indices)]
+
+    probability_map = probability[np.ix_(t_indices, x_indices)] # Toma N 1-D secuencias y devuelve N salidas con N dimensiones cada una, conformando un map.
+
+    # DOC. -> This function takes N 1-D sequences and returns N outputs with N dimensions each, such that the shape is 1 in all but one dimension and the dimension with the non-unit shape value cycles through all N dimensions.
 
     # Probabilidad en la región entre los límites exteriores del estudio
     region_mask = (x >= x1) & (x <= x2)
     if np.count_nonzero(region_mask) < 2:
         raise ValueError("La región de dispersión contiene menos de dos puntos.")
-    P_region = np.trapezoid(probability[:, region_mask], x[region_mask], axis=1)
+    P_region = np.trapezoid(probability[:, region_mask], x[region_mask], axis=1) # calculamos la probabilidad en la región
 
     # Figura compuesta
     fig, axs = plt.subplots(2, 2, figsize=(10, 6))

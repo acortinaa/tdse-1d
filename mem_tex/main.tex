@@ -1,61 +1,15 @@
-% Created 2026-10-25 dom 19:11
-% Intended LaTeX compiler: pdflatex
-\documentclass[article, 12pt]{article}
-
-\usepackage[utf8]{inputenc}
-\usepackage[T1]{fontenc}
-\usepackage{graphicx}
-\usepackage{longtable}
-\usepackage{wrapfig}
-\usepackage{rotating}
-\usepackage[normalem]{ulem}
-\usepackage{amsmath}
-\usepackage{amssymb}
-\usepackage{capt-of}
-\usepackage{hyperref}
-\usepackage[utf8]{inputenc}
-\usepackage[spanish]{babel}
-\usepackage{amsmath,amsthm,amsfonts,amssymb,amscd}
-\usepackage{multirow,booktabs}
-\usepackage[table]{xcolor}
-\usepackage{fullpage}
-\usepackage{lastpage}
-\usepackage{enumitem}
-\usepackage{fancyhdr}
-\usepackage{mathrsfs}
-\usepackage{wrapfig}
-\usepackage{setspace}
-\usepackage{calc}
-\usepackage{multicol}
-\usepackage{cancel}
-\usepackage{empheq}
-\usepackage{framed}
-\usepackage[most]{tcolorbox}
-\usepackage[margin=3cm]{geometry}
-\usepackage{hyperref}
-\usepackage{graphicx}
-\usepackage{titling}
-\setlength{\parindent}{0pt}
-\setlength{\parskip}{12pt}
-\colorlet{shadecolor}{orange!15}
-\theoremstyle{definition}
-\newtheorem{defn}{Definition}
-\newtheorem{reg}{Rule}
-\newtheorem{exer}{Exercise}
-\newtheorem{note}{Note}
-\date{}
-\pretitle{\begin{center}\LARGE\bfseries}
-\posttitle{\par\vspace{0.8cm}\includegraphics[width=0.40\textwidth]{/home/alvaro/Descargas/Logo_Universidad_de_Oviedo_centrado.jpg}\end{center}}
+\documentclass{template}
+\addbibresource{bibliografia.bib}
+\usetikzlibrary{arrows.meta}
+\usetikzlibrary{babel,angles,quotes}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{external}
+\usepackage{pdfpages}
+\AtBeginDocument{\renewcommand{\hbar}{\hslash}}
 \author{Álvaro Cortina Piedra}
 \date{}
 \title{Simulación numérica de la ecuación de Schrödinger dependiente del tiempo}
-\hypersetup{
- pdfauthor={Álvaro Cortina Piedra},
- pdftitle={Simulación numérica de la ecuación de Schrödinger dependiente del tiempo},
- pdfkeywords={},
- pdfsubject={},
- pdfcreator={},
- pdflang={Spanish}}
 \begin{document}
 
 \maketitle
@@ -64,13 +18,13 @@
 \section{Introducción}
 \label{sec:org500c02a}
 
-La ecuación de Schrödinger constituye uno de los pilares fundamentales de la mecánica cuántica, ya que permite describir la evolución temporal del estado cuántico de un sistema. A diferencia de la mecánica clásica, en la descripción cuántica el estado del sistema viene dado por una función de onda \(\psi(r,t)\) a partir de la cual pueden obtenerse las probabilidades asociadas a las distintas magnitudes físicas observables.
+La ecuación de Schrödinger conforma uno de los pilares fundamentales de la mecánica cuántica, permitiendo describir la evolución temporal del estado cuántico de un sistema. A diferencia de la mecánica clásica, en la descripción cuántica el estado del sistema viene dado por una función de onda \(\psi(r,t)\) a partir de la cual pueden obtenerse las probabilidades asociadas a las distintas magnitudes físicas observables.
 
-La resolución exacta de la ecuación de Schrödinger solo es posible para un conjunto relativamente reducido de sistemas. En problemas más generales resulta necesario recurrir a métodos numéricos que permitan aproximar la evolución de la función de onda. El desarrollo de herramientas de cálculo científico basadas en Python proporciona un entorno adecuado para implementar y analizar estos métodos, permitiendo además estudiar de forma sistemática su estabilidad, precisión y convergencia.
+La resolución exacta de la ecuación de Schrödinger solo es posible para un conjunto relativamente reducido de sistemas, obteniendo en ese caso una expresión analítica que modeliza el sistema. En problemas más generales resulta necesario recurrir a métodos numéricos que permitan aproximar la evolución de la función de onda.
 
 En este trabajo se estudia la resolución numérica de la ecuación de Schrödinger dependiente del tiempo mediante un método de diferencias finitas basado en el esquema de Crank--Nicolson. Como problema de referencia se considera la evolución de un paquete de ondas gaussiano correspondiente a una partícula libre en una dimensión. Este sistema dispone de una solución analítica conocida, lo que permite validar la implementación numérica y estudiar cuantitativamente el error cometido.
 
-A partir de este problema se analiza la conservación de la normalización de la función de onda, la evolución de su posición media y de su anchura, así como la convergencia del método respecto a las discretizaciones espacial y temporal. Finalmente, el planteamiento constituye una base sobre la que  se introducirán potenciales externos que conformarán barreras únicas o redes de barreras, observando como se comporta el paquete inicial al alcanzar a estos elementos y como surge el efecto de túnel cuántico.
+A partir de este problema se analiza la conservación de la normalización de la función de onda, la evolución de su posición media y de su anchura, así como la convergencia del método respecto a las discretizaciones espacial y temporal. Finalmente, el planteamiento constituye una base sobre la que  se introducirán potenciales externos que conformarán barreras únicas o redes de barreras, observando como se comporta el paquete inicial al alcanzar a estos elementos y como surge el efecto de túnel cuántico. Todo ello será implementado mediante una arquitectura modular, a través de la cual el usuario será capaz de especificar las condiciones que conforman su problema en específico a partir de una serie de configuraciones predefinidas.
 \section{Fundamento teórico}
 \label{sec:org4245034}
 
@@ -130,7 +84,7 @@ En primer lugar se estudia el caso de una partícula libre, para el cual el pote
 V(x,t)=0.
 \]
 
-La ecuación queda entonces
+La ecuación queda entonces de la siguiente forma:
 
 \begin{equation}
 \label{eq:schrodinger-free}
