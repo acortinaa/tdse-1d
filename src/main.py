@@ -18,10 +18,8 @@ from studies import (
 
 from config import (
     Parameters,
-    WavePacketParameters,
-    GridParameters,
-    BarrierParameters,
-    LatticeParameters,
+    default_parameters,
+    load_parameters,
 )
 
 
@@ -34,6 +32,14 @@ def main():
         type=str,
         default=None,
         help="Identificador personalizado del directorio de resultados.",
+    )
+
+    parser.add_argument(
+        "--read",
+        type=str,
+        default=None,
+        metavar="ARCHIVO",
+        help="Archivo .xyz, .csv o .txt con parámetros de la simulación.",
     )
 
     parser.add_argument(
@@ -61,8 +67,8 @@ def main():
         "--packets",
         dest="packets",
         type=int,
-        default=1,
-        help="Número de paquetes gaussianos (por defecto: 1).",
+        default=None,
+        help="Número de paquetes gaussianos (por defecto: 1 o el valor del archivo).",
     )
 
     parser.add_argument(
@@ -172,16 +178,36 @@ def main():
 
     args = parser.parse_args()
 
+    try:
+        base_params = (
+            load_parameters(args.read)
+            if args.read is not None
+            else default_parameters()
+        )
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+
+    packets = (
+        args.packets
+        if args.packets is not None
+        else base_params.wave_packet.n_packets
+    )
+    x0_values = (
+        args.x0
+        if args.x0 is not None
+        else (base_params.wave_packet.x0_positions or None)
+    )
+
     # Validación de argumentos
-    if args.packets < 1:
+    if packets < 1:
         parser.error("--number-packets debe ser un entero positivo.")
 
-    if args.x0 is not None:
-        if len(args.x0) != args.packets:
+    if x0_values is not None:
+        if len(x0_values) != packets:
             parser.error(
                 "--x0 debe indicar exactamente una posición por paquete."
             )
-    elif args.packets > 1:
+    elif packets > 1:
         parser.error(
             "Debe indicar --x0 con una posición por paquete cuando "
             "--number-packets > 1."
@@ -222,13 +248,19 @@ def main():
     if args.dt_target is not None and args.dt_target <= 0:
         parser.error("--dt debe ser positivo.")
 
-    xmin = args.xmin if args.xmin is not None else GridParameters().xmin
-    xmax = args.xmax if args.xmax is not None else GridParameters().xmax
+    xmin = args.xmin if args.xmin is not None else base_params.grid.xmin
+    xmax = args.xmax if args.xmax is not None else base_params.grid.xmax
 
     if xmin >= xmax:
         parser.error("--xmin debe ser menor que --xmax.")
 
-    if args.sigma is not None and args.sigma <= 0:
+    sigma = (
+        args.sigma
+        if args.sigma is not None
+        else base_params.wave_packet.sigma
+    )
+
+    if sigma <= 0:
         parser.error("--sigma debe ser positivo.")
 
     if args.x1 is not None and args.x2 is not None and args.x1 >= args.x2:
@@ -254,7 +286,7 @@ def main():
 
 
     # Parámetros de la barrera
-    barrier_params = BarrierParameters()
+    barrier_params = base_params.barrier
 
     if args.V0 is not None:
         barrier_params = replace(
@@ -285,7 +317,7 @@ def main():
         )
 
     # Parámetros de la red de barreras
-    lattice_params = LatticeParameters()
+    lattice_params = base_params.lattice
 
     if args.n_barriers is not None:
         lattice_params = replace(
@@ -299,10 +331,15 @@ def main():
             gap=args.gap,
         )
 
-    wave_packet_params = WavePacketParameters(
-        n_packets=args.packets,
-        # Modificamos posiciones iniciales en caso de recibir el argumento --x0. Si no, valor por defecto.
-        x0_positions=tuple(args.x0) if args.x0 is not None else (),
+    wave_packet_params = replace(
+        base_params.wave_packet,
+        n_packets=packets,
+        # Modificamos posiciones iniciales en caso de recibir el argumento --x0.
+        x0_positions=(
+            tuple(args.x0)
+            if args.x0 is not None
+            else base_params.wave_packet.x0_positions
+        ),
     )
 
     if args.x0 is not None:
@@ -337,7 +374,7 @@ def main():
     if args.dt_target is not None:
         grid_overrides["dt_target"] = args.dt_target
 
-    grid_params = GridParameters(**grid_overrides)
+    grid_params = replace(base_params.grid, **grid_overrides)
 
     params = Parameters(
         wave_packet=wave_packet_params,
