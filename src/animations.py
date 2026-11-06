@@ -1,22 +1,10 @@
 from pathlib import Path
-from time import perf_counter
-from datetime import datetime
 
 from output_paths import get_run_directory
 
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation, PillowWriter
-
-
-def _format_duration(seconds: float) -> str:
-    """Devuelve una duración legible en formato mm:ss o hh:mm:ss."""
-    total_seconds = max(0, int(seconds))
-    hours, remainder = divmod(total_seconds, 3600)
-    minutes, secs = divmod(remainder, 60)
-    if hours:
-        return f"{hours:02d}:{minutes:02d}:{secs:02d}"
-    return f"{minutes:02d}:{secs:02d}"
 
 
 def animate_time_evolution(
@@ -26,11 +14,8 @@ def animate_time_evolution(
     max_frames: int = 60,
     fps: int = 12,
     dpi: int = 300,
-    progress_step: int = 5,
 ) -> None:
     """Genera un GIF de la evolución temporal de una simulación.
-
-    El progreso y el tiempo de generación se muestran en terminal y se guardan en un archivo .log.
 
     Parameters
     ----------
@@ -48,8 +33,6 @@ def animate_time_evolution(
     dpi : int
         Resolución de renderizado. Con figsize=(10, 6), dpi=100 genera
         una imagen de aproximadamente 1000 x 600 píxeles.
-    progress_step : int
-        Frecuencia de actualización del progreso, expresada en porcentaje.
     """
     # Nombre del archivo según el tipo de estudio
     filenames = {
@@ -95,19 +78,15 @@ def animate_time_evolution(
         raise ValueError("Se necesitan al menos dos puntos en cada eje.")
     if max_frames < 2 or fps < 1 or dpi < 40:
         raise ValueError("Usa max_frames >= 2, fps >= 1 y dpi >= 40.")
-    if progress_step < 1 or progress_step > 100:
-        raise ValueError("progress_step debe estar entre 1 y 100.")
 
     # Garantizamos la extensión GIF
     if output_path.suffix.lower() != ".gif":
         output_path = output_path.with_suffix(".gif")   # añadimos extensión .gif
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    log_path = output_path.with_suffix(".log")
 
     # Elegimos los instantes que se renderizarán
     frames = np.unique(np.linspace(0, len(t) - 1, min(max_frames, len(t)), dtype=int))    # garantizamos orden y unicidad en el array de frames
-    total_frames = len(frames)
 
     # Reducimos la resolución de las curvas exclusivamente para visualizar
     profile_step = max(1, len(x) // 2500)   # cota máxima
@@ -289,84 +268,21 @@ def animate_time_evolution(
         cache_frame_data=False,
     )
 
-    # Control de tiempo, progreso en terminal y registro persistente
-    start_time = perf_counter()
-    last_reported_percent = -progress_step
-
-    # np.ceil:  redondea cada número hacia arriba hasta el entero más pequeño
-    # que sea mayor o igual que dicho valor.
-    progress_interval = max(1, int(np.ceil(total_frames * progress_step / 100)))
-
-    def report_progress(current_frame, total):
-        nonlocal last_reported_percent
-        completed = min(int(current_frame) + 1, total_frames)
+    def report_progress(current_frame: int, total_frames: int):
+        completed = current_frame + 1
         percent = int(100 * completed / total_frames)
-        should_report = (
-            completed == 1
-            or completed == total_frames
-            or completed % progress_interval == 0
-            or percent >= last_reported_percent + progress_step
+        print(
+            f"\rAnimación: {completed:>3}/{total_frames} fotogramas ({percent:>3} %)",
+            end="\n" if completed == total_frames else "",
+            flush=True,
         )
-        if not should_report:
-            return
 
-        elapsed = perf_counter() - start_time
-        eta = elapsed * (total_frames - completed) / completed
-        message = (
-            f"Animación: {completed:>3}/{total_frames} fotogramas "
-            f"({percent:>3} %) | transcurrido {_format_duration(elapsed)} "
-            f"| restante aprox. {_format_duration(eta)}"
-        )
-        print("\r" + message, end="\n" if completed == total_frames else "", flush=True)
-        log_file.write(message + "\n")
-        log_file.flush()
-        last_reported_percent = percent
-
-    start_stamp = datetime.now().astimezone().isoformat(timespec="seconds")
-    log_header = (
-        f"Inicio: {start_stamp}\n"
-        f"Caso: {case_name}\n"
-        f"Salida: {output_path}\n"
-        f"Fotogramas: {total_frames}\n"
-        f"FPS: {fps}\n"
-        f"Resolución aproximada: {10 * dpi} x {6 * dpi} px\n"
-        "--- Progreso ---\n"
+    animation.save(
+        output_path,
+        writer=PillowWriter(fps=fps),
+        dpi=dpi,
+        progress_callback=report_progress,
     )
-
-    try:
-        with log_path.open("w", encoding="utf-8") as log_file:
-            log_file.write(log_header)
-            log_file.flush()
-            animation.save(
-                output_path,
-                writer=PillowWriter(fps=fps),
-                dpi=dpi,
-                progress_callback=report_progress,
-            )
-            elapsed_total = perf_counter() - start_time
-            final_message = (
-                f"Tiempo total de generación: {_format_duration(elapsed_total)} "
-                f"({elapsed_total:.2f} s)\n"
-                f"Tamaño del GIF: {output_path.stat().st_size / (1024 ** 2):.2f} MiB\n"
-                f"Registro: {log_path}\n"
-            )
-            print(final_message)
-            log_file.write(final_message)
-            log_file.flush()
-    except Exception as exc:
-        elapsed_total = perf_counter() - start_time
-        error_message = (
-            f"ERROR durante la generación tras {_format_duration(elapsed_total)}: "
-            f"{type(exc).__name__}: {exc}\n"
-        )
-        print(error_message)
-        try:
-            with log_path.open("a", encoding="utf-8") as log_file:
-                log_file.write(error_message)
-        except OSError:
-            pass
-        plt.close(fig)
-        raise
 
     plt.close(fig)
     print(f"GIF generado en {output_path}")
