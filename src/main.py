@@ -374,7 +374,7 @@ def main():
     if args.dt_target is not None:
         grid_overrides["dt_target"] = args.dt_target
 
-    grid_params = replace(base_params.grid, **grid_overrides)
+    grid_params = replace(base_params.grid, **grid_overrides)   # desempaquetamos grid_overrides y reemplazamos
 
     params = Parameters(
         wave_packet=wave_packet_params,

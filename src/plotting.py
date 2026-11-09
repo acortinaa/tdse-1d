@@ -7,10 +7,7 @@ import matplotlib.pyplot as plt
 import scienceplots
 
 FILENAMES = {
-    "wave_packets": "wavepackets.pdf",
     "sigma_comparison": "comparativesigmavalues.pdf",
-    "barrier": "barreradepotencial_unidimensional.pdf",
-    "space_time": "barreradepotencial_unidimensional_ev_temporal.pdf",
     "reflection_transmission": "reflection_transmission.pdf",
     "barrier_height_sweep": "barrido_altura_barrera.pdf",
     "barrier_width_sweep": "barrido_anchura_barrera.pdf",
@@ -65,35 +62,6 @@ def _save_figure(
     return filepath
 
 
-def plot_wave_packets(
-    x: np.ndarray,
-    t: np.ndarray,
-    prob_psi: np.ndarray,
-) -> None:
-
-    fig, ax = plt.subplots()
-
-    for i, ti in enumerate(t):
-        ax.plot(
-            x,
-            prob_psi[i],
-            label=f"$t={ti:.2f}$",
-        )
-
-    ax.set_xlabel("$x$")
-    ax.set_ylabel(r"$|\psi(x,t)|^2$")
-    ax.legend()
-
-    fig.tight_layout()
-
-    _save_figure(
-        fig,
-        FILENAMES["wave_packets"],
-    )
-
-    plt.close(fig)
-
-
 def plot_comparative_sigma_values(
     t: np.ndarray,
     sigma_x: np.ndarray,
@@ -120,82 +88,6 @@ def plot_comparative_sigma_values(
     _save_figure(
         fig,
         FILENAMES["sigma_comparison"],
-    )
-
-    plt.close(fig)
-
-
-def plot_barrier(
-    x: np.ndarray,
-    probability: np.ndarray,
-    V: np.ndarray,
-    tf: float,
-) -> None:
-
-    fig, ax = plt.subplots()
-
-    ax.plot(
-        x,
-        probability[0],
-        label=r"$|\psi(x,0)|^2$",
-    )
-
-    ax.plot(
-        x,
-        probability[-1],
-        label=rf"$|\psi(x,t_f)|^2$",
-    )
-
-    ax.set_xlabel("$x$")
-    ax.set_ylabel(r"$|\psi(x,t)|^2$")
-
-    ax2 = ax.twinx()
-
-    ax2.plot(
-        x,
-        V,
-        "--",
-        label=r"$V(x)$",
-    )
-
-    ax2.set_ylabel(r"$V(x)$")
-
-    ax2.text(
-        0.05,
-        0.9,
-        rf"$t_f={tf:.2f}$",
-        bbox=dict(
-            fc="white",
-            ec="black",
-            boxstyle="square",
-        ),
-        transform=ax2.transAxes,
-    )
-
-    # Unificamos las leyendas de ambos ejes
-    lines, labels = ax.get_legend_handles_labels()
-    lines2, labels2 = ax2.get_legend_handles_labels()
-
-    ax.legend(
-        lines + lines2,
-        labels + labels2,
-        loc="upper center",
-        ncol=3,
-        frameon=True,
-        facecolor="white",
-        edgecolor="black",
-        framealpha=1.0,
-        fancybox=False,
-        shadow=False,
-        bbox_to_anchor=(0.5, 1.18),
-    )
-
-    fig.tight_layout()
-    filename = FILENAMES["barrier"]
-
-    _save_figure(
-        fig,
-        FILENAMES["barrier"],
     )
 
     plt.close(fig)
@@ -289,8 +181,6 @@ def plot_space_time(
 
     fig.tight_layout()
 
-    filename = SPACE_TIME_FILENAMES[study_case]
-
     _save_figure(
         fig,
         SPACE_TIME_FILENAMES[study_case],
@@ -331,8 +221,6 @@ def plot_reflection_transmission(
     ax.legend()
 
     fig.tight_layout()
-    filename = FILENAMES["reflection_transmission"]
-
     _save_figure(
         fig,
         FILENAMES["reflection_transmission"],

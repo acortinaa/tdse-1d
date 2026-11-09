@@ -283,26 +283,34 @@ El primer caso de estudio será el de la partícula libre para el cual el potenc
 El primero de ellos será la definición de parámetros. Para ello, se ha optado por definir todos los valores necesarios para la correcta ejecución de los distintos estudios sobre una estructura de \texttt{dataclasses} y en un fichero aparte llamado \texttt{config.py}. Esta decisión se fundamenta en simplificar al máximo posible los argumentos de entrada de las distintas funciones que se construyan. Idealmente, los parámetros de entrada se definirán exclusivamente sobre este archivo. Se presentan las principales \textit{dataclasses} con sus valores por defecto y el significado de cada una de ellas en la siguiente Tabla \ref{tab:parametros}:
 
 \begin{table}[htbp]
-\caption{\label{tab:parametros}Parámetros de configuración de las simulaciones numéricas}
-\centering
-\begin{tabular}{llrl}
-Clase & Campo & Valor por defecto & Significado\\
-\hline
-\texttt{WavePacketParameters} & \texttt{x0} & -10.0 & Centro inicial del paquete\\
- & \texttt{k0} & 2.0 & Número de onda central\\
- & \texttt{sigma} & 1.0 & Anchura espacial inicial\\
-\texttt{GridParameters} & \texttt{tf} & 20.0 & Tiempo final\\
- & \texttt{xmin} & -40.0 & Extremo izquierdo del dominio\\
- & \texttt{xmax} & 90.0 & Extremo derecho del dominio\\
- & \texttt{dx\_target} & 0.05 & Paso espacial objetivo\\
- & \texttt{dt\_target} & 0.01 & Paso temporal objetivo\\
-\texttt{BarrierParameters} & \texttt{V0} & 1.0 & Altura de la barrera\\
- & \texttt{x1} & -0.5 & Inicio de la barrera\\
- & \texttt{x2} & 0.5 & Final de la barrera\\
-\texttt{LatticeParameters} & \texttt{n\_obstacles} & 5 & Número de barreras\\
- & \texttt{gap} & 1.0 & Separación entre barreras\\
-\end{tabular}
+  \caption{\label{tab:parametros}Parámetros de configuración de las simulaciones numéricas}
+  \centering
+  \begin{tabular}{|llrl|}
+    \hline
+    Clase & Campo & Valor por defecto & Significado\\
+    \hline
+    \texttt{WavePacketParameters} & \texttt{x0} & -10.0 & Centro inicial del paquete\\
+                                  & \texttt{k0} & 2.0 & Número de onda central\\
+                                  & \texttt{sigma} & 1.0 & Anchura espacial inicial\\
+    \texttt{GridParameters} & \texttt{tf} & 20.0 & Tiempo final\\
+                            & \texttt{xmin} & -40.0 & Extremo izquierdo del dominio\\
+                            & \texttt{xmax} & 90.0 & Extremo derecho del dominio\\
+                            & \texttt{dx\_target} & 0.05 & Paso espacial objetivo\\
+                            & \texttt{dt\_target} & 0.01 & Paso temporal objetivo\\
+    \texttt{BarrierParameters} & \texttt{V0} & 1.0 & Altura de la barrera\\
+                               & \texttt{x1} & -0.5 & Inicio de la barrera\\
+                               & \texttt{x2} & 0.5 & Final de la barrera\\
+    \texttt{LatticeParameters} & \texttt{n\_obstacles} & 5 & Número de barreras\\
+                               & \texttt{gap} & 1.0 & Separación entre barreras\\
+                               \hline
+  \end{tabular}
 \end{table}
+
+A partir de estos parámetros se construye el caso seleccionado por el usuario, a través de la especificación por consola. En este caso inicial de partícula libre, correspondería con el caso \texttt{free}. El resto de casos principales considerados son
+
+
+
+
 \subsection{Pozo de potencial, barrera única}
 \label{sec:orgdfbebc9}
 \subsection{Red de barreras}

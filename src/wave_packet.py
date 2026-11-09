@@ -13,7 +13,6 @@ def wave_packet(
     )
 
     phase = 1j * (k0 * x - k0**2 * t / 2)
-    x = np.linspace(exponent, phase)
 
     return prefactor * np.exp(exponent + phase)
 

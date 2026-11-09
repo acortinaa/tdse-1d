@@ -5,22 +5,6 @@ import pandas as pd
 from output_paths import get_run_directory
 
 
-def create_grid(params):
-    x = np.linspace(
-        params.grid.xmin,
-        params.grid.xmax,
-        params.grid.nx,
-    )
-
-    t = np.linspace(
-        0,
-        params.grid.tf,
-        params.grid.nt,
-    )
-
-    return x, t
-
-
 def print_parameters(
     params,
     study_name: str,

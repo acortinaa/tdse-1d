@@ -9,7 +9,7 @@ from initial_conditions import (
 )
 from wave_packet import wave_packet_superposition
 from crank_nicolson import crank_nicolson
-from potentials import rectangular_barrier, delta_dirac
+from potentials import rectangular_barrier, delta_dirac, barrier_lattice
 from numerical_analysis import numerical_analysis_cranknicolson
 from analysis import (
     wavepacket_moments,
@@ -20,7 +20,6 @@ from analysis import (
 )
 
 from plotting import (
-    plot_barrier,
     plot_space_time,
     plot_comparative_sigma_values,
     plot_reflection_transmission,
@@ -28,6 +27,7 @@ from plotting import (
     plot_barrier_width_sweep,
 )
 
+# Funciones auxiliares privadas para la obtención de datos a través de parámetros y la construcción del estado inicial
 def _packet_positions(params: Parameters) -> tuple[float, ...]:
     """Obtiene las posiciones iniciales de los paquetes configurados."""
 
@@ -494,32 +494,20 @@ def run_barrier_lattice_study(
 
     period = barrier_width + params.lattice.gap
 
-    V_list = []
-    x1_list = []
-    x2_list = []
-
-    for i in range(params.lattice.n_obstacles):
-
-        x1_i = params.barrier.x1 + i * period
-
-        x2_i = x1_i + barrier_width
-
-        x1_list.append(x1_i)
-        x2_list.append(x2_i)
-
-        Vi = rectangular_barrier(
-            x=x,
-            V0=params.barrier.V0,
-            x1=x1_i,
-            x2=x2_i,
-        )
-
-        V_list.append(Vi)
+    x1_list = [
+        params.barrier.x1 + i * period
+        for i in range(params.lattice.n_obstacles)
+    ]
+    x2_list = [x1 + barrier_width for x1 in x1_list]
 
     # Generamos el potencial
-    V = np.sum(
-        np.asarray(V_list),
-        axis=0,
+    V = barrier_lattice(
+        x=x,
+        V0=params.barrier.V0,
+        x1=params.barrier.x1,
+        x2=params.barrier.x2,
+        n_obstacles=params.lattice.n_obstacles,
+        gap=params.lattice.gap,
     )
 
     # Generamos la superposición inicial de paquetes
