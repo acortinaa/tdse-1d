@@ -1,18 +1,19 @@
 import numpy as np
 
+
 def delta_dirac(
-        x: np.ndarray,
-        V0 :float,
-        x0 : float,
-)-> np.ndarray :
-    return np.where(x==x0, V0, 0.0)
+    x: np.ndarray,
+    V0: float,
+    x0: float,
+) -> np.ndarray:
+    return np.where(x == x0, V0, 0.0)
 
 
 def rectangular_barrier(
-        x: np.ndarray,
-        V0: float,
-        x1: float,
-        x2: float,
+    x: np.ndarray,
+    V0: float,
+    x1: float,
+    x2: float,
 ) -> np.ndarray:
 
     return np.where(
@@ -23,12 +24,12 @@ def rectangular_barrier(
 
 
 def barrier_lattice(
-        x: np.ndarray,
-        V0: float,
-        x1: float,
-        x2: float,
-        n_obstacles: int,
-        gap: float,
+    x: np.ndarray,
+    V0: float,
+    x1: float,
+    x2: float,
+    n_obstacles: int,
+    gap: float,
 ) -> np.ndarray:
 
     barrier_width = x2 - x1
@@ -37,7 +38,6 @@ def barrier_lattice(
     V = np.zeros_like(x)
 
     for i in range(n_obstacles):
-
         x1_i = x1 + period * i
         x2_i = x1_i + barrier_width
 

@@ -27,6 +27,7 @@ from plotting import (
     plot_barrier_width_sweep,
 )
 
+
 # Funciones auxiliares privadas para la obtención de datos a través de parámetros y la construcción del estado inicial
 def _packet_positions(params: Parameters) -> tuple[float, ...]:
     """Obtiene las posiciones iniciales de los paquetes configurados."""
@@ -156,7 +157,7 @@ def run_free_particle_study(
 
     print(f"\nNormalización inicial: {norm[0]:.6f}")
     print(f"Normalización final: {norm[-1]:.6f}")
-    print("Error L2 final: " f"{df_analysis['error_L2'].iloc[-1]:.6e}")
+    print(f"Error L2 final: {df_analysis['error_L2'].iloc[-1]:.6e}")
 
     # Representamos la evolución temporal de la densidad de probabilidad
     plot_space_time(
@@ -226,6 +227,7 @@ def run_barrier_study(
     norm = normalization(
         x,
         psi,
+        probability=probability,
     )
 
     # Calculamos reflexión y transmisión
@@ -234,6 +236,7 @@ def run_barrier_study(
         psi,
         params.barrier.x1,
         params.barrier.x2,
+        probability=probability,
     )
 
     # Calculamos reflexión y transmisión durante toda la evolución
@@ -243,6 +246,7 @@ def run_barrier_study(
         psi,
         params.barrier.x1,
         params.barrier.x2,
+        probability=probability,
     )
 
     # Probabilidad dentro de la región de la barrera
@@ -319,7 +323,6 @@ def run_barrier_height_sweep(
     T_values = []
 
     for V0 in V0_values:
-
         # Generamos el potencial
         V = rectangular_barrier(
             x,
@@ -347,12 +350,7 @@ def run_barrier_height_sweep(
         R_values.append(R)
         T_values.append(T)
 
-        print(
-            f"V0 = {V0:4.1f} | "
-            f"R = {R:.6f} | "
-            f"T = {T:.6f} | "
-            f"R + T = {R + T:.6f}"
-        )
+        print(f"V0 = {V0:4.1f} | R = {R:.6f} | T = {T:.6f} | R + T = {R + T:.6f}")
 
         # Liberamos la memoria antes de la siguiente simulación
         del psi
@@ -408,7 +406,6 @@ def run_barrier_width_sweep(
     norm_values = []
 
     for width in width_values:
-
         x1 = barrier_center - width / 2
         x2 = barrier_center + width / 2
 
@@ -454,6 +451,9 @@ def run_barrier_width_sweep(
             f"N = {norm_final:.6f}"
         )
 
+        # Liberamos la memoria antes de la siguiente simulación
+        del psi
+
     R_values = np.asarray(R_values)
     T_values = np.asarray(T_values)
 
@@ -495,8 +495,7 @@ def run_barrier_lattice_study(
     period = barrier_width + params.lattice.gap
 
     x1_list = [
-        params.barrier.x1 + i * period
-        for i in range(params.lattice.n_obstacles)
+        params.barrier.x1 + i * period for i in range(params.lattice.n_obstacles)
     ]
     x2_list = [x1 + barrier_width for x1 in x1_list]
 
@@ -530,6 +529,7 @@ def run_barrier_lattice_study(
     norm = normalization(
         x,
         psi,
+        probability=probability,
     )
 
     # Límites exteriores de la red de barreras
@@ -542,6 +542,7 @@ def run_barrier_lattice_study(
         psi,
         x1_first,
         x2_last,
+        probability=probability,
     )
 
     # Calculamos reflexión y transmisión durante toda la evolución
@@ -551,6 +552,7 @@ def run_barrier_lattice_study(
         psi,
         x1=x1_first,
         x2=x2_last,
+        probability=probability,
     )
 
     print(f"Normalización final: {norm[-1]:.6f}")
@@ -606,9 +608,7 @@ def run_dirac_study(
     # delta_dirac requiere que x0 coincida exactamente con un punto de la malla.
     if not np.any(np.isclose(x, x0)):
         x0 = float(x[np.argmin(np.abs(x - x0))])
-        print(
-            f"AVISO: posición de Dirac ajustada al punto de malla más cercano: {x0}"
-        )
+        print(f"AVISO: posición de Dirac ajustada al punto de malla más cercano: {x0}")
 
     V = delta_dirac(
         x,
@@ -634,6 +634,7 @@ def run_dirac_study(
     norm = normalization(
         x,
         psi,
+        probability=probability,
     )
 
     R, T = reflection_transmission(
@@ -641,6 +642,7 @@ def run_dirac_study(
         psi,
         x0,
         x0,
+        probability=probability,
     )
 
     print(f"Normalización final: {norm[-1]:.6f}")

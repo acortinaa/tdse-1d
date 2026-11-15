@@ -57,14 +57,10 @@ def resolve_packet_positions(
     positions = x0_positions or (x0,)
 
     if len(positions) != n_packets:
-        raise ValueError(
-            "El número de posiciones x0 debe coincidir con n_packets."
-        )
+        raise ValueError("El número de posiciones x0 debe coincidir con n_packets.")
 
     if n_packets > 1 and not x0_positions:
-        raise ValueError(
-            "Debe indicar una posición x0 por cada paquete."
-        )
+        raise ValueError("Debe indicar una posición x0 por cada paquete.")
 
     return positions
 

@@ -168,7 +168,6 @@ def numerical_analysis_cranknicolson(
     )
 
     for nx_test in nx_values:
-
         x_test = np.linspace(
             xmin,
             xmax,
@@ -269,7 +268,6 @@ def numerical_analysis_cranknicolson(
     temporal_results = []
 
     for nt_test in nt_values:
-
         t_test = np.linspace(
             0,
             tf,
@@ -322,7 +320,6 @@ def numerical_analysis_cranknicolson(
     # Representación gráfica
 
     if PLOT_CONDITION:
-
         get_run_directory().mkdir(
             parents=True,
             exist_ok=True,

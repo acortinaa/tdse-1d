@@ -360,4 +360,3 @@ def plot_barrier_width_sweep(
     )
 
     plt.close(fig)
-

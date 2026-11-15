@@ -188,9 +188,7 @@ def main():
         parser.error(str(error))
 
     packets = (
-        args.packets
-        if args.packets is not None
-        else base_params.wave_packet.n_packets
+        args.packets if args.packets is not None else base_params.wave_packet.n_packets
     )
     x0_values = (
         args.x0
@@ -204,9 +202,7 @@ def main():
 
     if x0_values is not None:
         if len(x0_values) != packets:
-            parser.error(
-                "--x0 debe indicar exactamente una posición por paquete."
-            )
+            parser.error("--x0 debe indicar exactamente una posición por paquete.")
     elif packets > 1:
         parser.error(
             "Debe indicar --x0 con una posición por paquete cuando "
@@ -235,9 +231,7 @@ def main():
             parser.error("--gap solo está disponible para lattice.")
 
     if args.animate and args.study not in {"barrier", "lattice"}:
-        parser.error(
-            "--animate está disponible para 'barrier' y 'lattice'."
-        )
+        parser.error("--animate está disponible para 'barrier' y 'lattice'.")
 
     if args.tf is not None and args.tf <= 0:
         parser.error("--tf debe ser positivo.")
@@ -254,11 +248,7 @@ def main():
     if xmin >= xmax:
         parser.error("--xmin debe ser menor que --xmax.")
 
-    sigma = (
-        args.sigma
-        if args.sigma is not None
-        else base_params.wave_packet.sigma
-    )
+    sigma = args.sigma if args.sigma is not None else base_params.wave_packet.sigma
 
     if sigma <= 0:
         parser.error("--sigma debe ser positivo.")
@@ -283,7 +273,6 @@ def main():
         "dirac": run_dirac_study,
         "all": run_all_studies,
     }
-
 
     # Parámetros de la barrera
     barrier_params = base_params.barrier
@@ -374,7 +363,9 @@ def main():
     if args.dt_target is not None:
         grid_overrides["dt_target"] = args.dt_target
 
-    grid_params = replace(base_params.grid, **grid_overrides)   # desempaquetamos grid_overrides y reemplazamos
+    grid_params = replace(
+        base_params.grid, **grid_overrides
+    )  # desempaquetamos grid_overrides y reemplazamos
 
     params = Parameters(
         wave_packet=wave_packet_params,
@@ -416,7 +407,9 @@ def main():
             case_name=args.study,
         )
     end_time_simulation = time.time()
-    print(f"Tiempo de ejecución:    {(end_time_simulation - start_time_simulation):.4f} segundos")
+    print(
+        f"Tiempo de ejecución:    {(end_time_simulation - start_time_simulation):.4f} segundos"
+    )
 
 
 if __name__ == "__main__":

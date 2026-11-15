@@ -13,7 +13,6 @@ def print_parameters(
     data = []
 
     for category in fields(params):
-
         category_name = category.name
         category_params = getattr(params, category_name)
 
@@ -127,28 +126,35 @@ def save_results_csv(
         run_id=run_dir.name,
     )
 
-    n_rows = len(t) * len(x)
-
-    data = {
-        key: np.full(n_rows, value)
-        for key, value in metadata.items()
-    }
-
-    data["t"] = np.repeat(t, len(x))
-    data["x"] = np.tile(x, len(t))
-    data["probability"] = probability.reshape(-1)
-
-    df = pd.DataFrame(data)
-
     if filename is None:
         filename = f"results_{run_dir.name}.csv"
 
     filepath = run_dir / filename
 
-    df.to_csv(
-        filepath,
-        index=False,
-    )
+    # Escribimos el CSV por bloques para no repetir los metadatos de la
+    # ejecución en memoria para todas las filas a la vez. En mallas grandes
+    # esto suponía varios GB de RAM adicionales.
+    rows_per_chunk = max(1, 250_000 // len(x))
+    header = True
+
+    for start in range(0, len(t), rows_per_chunk):
+        end = min(start + rows_per_chunk, len(t))
+
+        block = dict(metadata)
+        block["t"] = np.repeat(t[start:end], len(x))
+        block["x"] = np.tile(x, end - start)
+        block["probability"] = probability[start:end].reshape(-1)
+
+        df = pd.DataFrame(block)
+
+        df.to_csv(
+            filepath,
+            index=False,
+            mode="w" if header else "a",
+            header=header,
+        )
+
+        header = False
 
     print(f"\nResultados guardados en {filepath}")
 

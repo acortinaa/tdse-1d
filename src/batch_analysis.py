@@ -20,8 +20,10 @@ BASE_FIGURES_DIR = Path(__file__).resolve().parent.parent / "figures"
 
 REQUIRED_COLUMNS = ["run_id", "t", "x", "probability"]
 
-DEFAULT_INPUT_DIR = BASE_FIGURES_DIR    # directorio de figuras/resultados
-DEFAULT_PATTERN = "results_*.csv"       # patrón de búsqueda dentro del directorio a especificar
+DEFAULT_INPUT_DIR = BASE_FIGURES_DIR  # directorio de figuras/resultados
+DEFAULT_PATTERN = (
+    "results_*.csv"  # patrón de búsqueda dentro del directorio a especificar
+)
 DEFAULT_OUTPUT = BASE_FIGURES_DIR / "comparacion_lote.pdf"
 
 PARAMETER_LABELS = {
@@ -90,9 +92,7 @@ def load_results(
         missing = [column for column in REQUIRED_COLUMNS if column not in df.columns]
 
         if missing:
-            raise ValueError(
-                f"{path} no contiene las columnas necesarias: {missing}"
-            )
+            raise ValueError(f"{path} no contiene las columnas necesarias: {missing}")
 
         df = df.copy()
         df["source_file"] = path.name
@@ -161,6 +161,7 @@ def summarize_parameters(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
 
     return per_run, changing
 
+
 def plot_comparison(
     df: pd.DataFrame,
     nrows: int | None = None,
@@ -219,7 +220,6 @@ def plot_comparison(
     contours = []
 
     for index, run_id in enumerate(run_ids):
-
         ax = axes.flat[index]
 
         # Seleccionamos los datos de la ejecución.
@@ -261,8 +261,7 @@ def plot_comparison(
 
         # Título con los parámetros que cambian.
         title = "\n".join(
-            f"{PARAMETER_LABELS.get(column, column)} = "
-            f"{per_run.loc[run_id, column]}"
+            f"{PARAMETER_LABELS.get(column, column)} = {per_run.loc[run_id, column]}"
             for column in changing
         )
 

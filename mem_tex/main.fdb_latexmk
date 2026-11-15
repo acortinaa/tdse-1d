@@ -1,11 +1,21 @@
 # Fdb version 4
-["biber main"] 1793966956.19424 "main.bcf" "main.bbl" "main" 1794219982.37669 0
-  "main.bcf" 1794219982.09276 108150 802f4062e64e063cc591341c9b19328a "pdflatex"
+["biber main"] 1793966956.19424 "main.bcf" "main.bbl" "main" 1794761053.30934 0
+  "main.bcf" 1794761052.99101 108150 802f4062e64e063cc591341c9b19328a "pdflatex"
   (generated)
   "main.bbl"
   "main.blg"
   (rewritten before read)
-["pdflatex"] 1794219979.03974 "main.tex" "main.pdf" "main" 1794219982.37745 0
+["pdflatex"] 1794761049.48814 "main.tex" "main.pdf" "main" 1794761053.31006 0
+  "../figures/20261101_172604_61272_barrera_1paquete/reflection_transmission.pdf" 1793550369.05995 169727 582556b8853941408fa9d161a507f0aa ""
+  "../figures/20261101_172604_61272_dirac_1paquete/potencial_de_dirac_ev_temporal.pdf" 1793550387.33903 244713 e8179335c24b27d48e7e85a5dc227503 ""
+  "../figures/barrera_de_potencial_ev_temporal.pdf" 1792232489.9443 274079 b356788999bf18b209f7a0981dba67df ""
+  "../figures/barrido_altura_barrera.pdf" 1792233086.69033 171691 27e3e76f7ec511cf3681b291dfa8c953 ""
+  "../figures/barrido_anchura_barrera.pdf" 1792233996.07854 202039 c744569f23a05a01b27a3f3c7f1bc999 ""
+  "../figures/comparacion_lote.pdf" 1793704203.82511 1546562 43c3b06f79feef27456b47031162fa0f ""
+  "../figures/comparativesigmavalues.pdf" 1792230621.78855 177088 c267b70fdb47d97f7d1c234fadc7c2c4 ""
+  "../figures/convergenciaespacial.pdf" 1792230636.69691 195578 259e3e80e1484553126d4b5817ab4b6a ""
+  "../figures/convergenciatemporal.pdf" 1792230637.01491 195707 267461468700140658d086b2a3fbcba8 ""
+  "../figures/particula_libre_ev_temporal.pdf" 1792230637.76093 254371 dfa21b76739e616d3d1c2bb83a894346 ""
   "../figures/red_de_barreras_ev_temporal.pdf" 1792773192.70119 362854 bd29e1736b856486eb7a3eea154d18cd ""
   "../figures/reflection_transmission.pdf" 1792773193.0152 169917 eb2e042c4d82920cafdf906414930f40 ""
   "/usr/share/texmf-dist/fonts/enc/dvips/base/8r.enc" 1775415801 4850 80dc9bab7f31fb78a000ccfed0e27cab ""
@@ -29,6 +39,7 @@
   "/usr/share/texmf-dist/fonts/tfm/jknappen/ec/ecrm1200.tfm" 1775415801 3584 f80ddd985bd00e29e9a6047ebd9d4781 ""
   "/usr/share/texmf-dist/fonts/tfm/jknappen/ec/ecst1200.tfm" 1775415801 1536 e738ac7d579e4c3492ee78c82b105fd9 ""
   "/usr/share/texmf-dist/fonts/tfm/jknappen/ec/ectc1200.tfm" 1775415801 1536 dc72001edeb3a38d08b29c8d2bdf55f2 ""
+  "/usr/share/texmf-dist/fonts/tfm/jknappen/ec/ectt1095.tfm" 1775415801 1536 a988bfe554c1f79514bd46d13c3c64ce ""
   "/usr/share/texmf-dist/fonts/tfm/jknappen/ec/ectt1200.tfm" 1775415801 1536 487c9b46984a816c7ed238d0674595c7 ""
   "/usr/share/texmf-dist/fonts/tfm/public/amsfonts/symbols/msam10.tfm" 1775415801 916 f87d7c45f9c908e672703b83b72241a3 ""
   "/usr/share/texmf-dist/fonts/tfm/public/amsfonts/symbols/msbm10.tfm" 1775415801 908 2921f8a10601f252058503cc6570e581 ""
@@ -43,6 +54,7 @@
   "/usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmr10.pfb" 1775415801 35752 024fb6c41858982481f6968b5fc26508 ""
   "/usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb" 1775415801 32569 5e5ddc8df908dea60932f3c484a54c0d ""
   "/usr/share/texmf-dist/fonts/type1/public/amsfonts/symbols/msbm10.pfb" 1775415801 34694 ad62b13721ee8eda1dcc8993c8bd7041 ""
+  "/usr/share/texmf-dist/fonts/type1/public/cm-super/sftt1095.pfb" 1775415801 169670 48d12e69c9a3b23c81f6d703ccbd4554 ""
   "/usr/share/texmf-dist/fonts/type1/public/cm-super/sftt1200.pfb" 1775415801 167085 68de377d2744a68a88fa40a1f610615a ""
   "/usr/share/texmf-dist/fonts/type1/urw/symbol/usyr.pfb" 1775415801 33709 b09d2e140b7e807d3a97058263ab6693 ""
   "/usr/share/texmf-dist/fonts/type1/urw/times/utmb8a.pfb" 1775415801 44729 811d6c62865936705a31c797a1d5dada ""
@@ -303,12 +315,12 @@
   "/usr/share/texmf-dist/web2c/texmf.cnf" 1775415801 43569 fd570f2fa160877d211e859f687312ba ""
   "/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map" 1792668412 5381232 ac2fa53a8f814d112ea18529d34941ef ""
   "/var/lib/texmf/web2c/pdftex/pdflatex.fmt" 1792668404 2349412 689f04db720f70d4b32b166af8e20f96 ""
-  "main.aux" 1794219982.08404 5528 629aff5517062ebeb34f4ee7ec6a336c "pdflatex"
+  "main.aux" 1794761052.98123 13834 a8cb6c4fd74c22af391e19b52d590bec "pdflatex"
   "main.bbl" 1793966956.85162 466 76d65a242ec496c9b4361af646ff12cb "biber main"
-  "main.out" 1794219982.08976 2572 ea583ccb94ee6098b96d998b04a53c7d "pdflatex"
-  "main.run.xml" 1794219982.09476 2307 531e499b1a7f4d649f9e350d9af93e36 "pdflatex"
-  "main.tex" 1794219978.59194 12504 6318110e47afe2e0c6b0b054c01e177c ""
-  "main.toc" 1794219982.09476 1155 2a3b655b4ca776351b317bc159eff5c5 "pdflatex"
+  "main.out" 1794761052.98802 3606 faf34a9a5b68e60a236affd843cb3f95 "pdflatex"
+  "main.run.xml" 1794761052.993 2307 531e499b1a7f4d649f9e350d9af93e36 "pdflatex"
+  "main.tex" 1794761048.24801 34914 889330aa1e9b8c7fedd5489d8a10c6a5 ""
+  "main.toc" 1794761052.993 1593 2268fdeaf2628f624ba75a144c0dc220 "pdflatex"
   "template.cls" 1793965937.35282 2661 186b0300105d005133d8fd3d89f1e443 ""
   (generated)
   "main.aux"

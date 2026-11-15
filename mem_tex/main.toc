@@ -8,6 +8,10 @@
 \contentsline {subsection}{\numberline {2.5}Discretización numérica. Esquema de Crank--Nicolson}{4}{subsection.2.5}%
 \contentsline {section}{\numberline {3}Implementación, análisis y discusión de resultados}{5}{section.3}%
 \contentsline {subsection}{\numberline {3.1}Partícula libre}{5}{subsection.3.1}%
-\contentsline {subsection}{\numberline {3.2}Pozo de potencial, barrera única}{6}{subsection.3.2}%
-\contentsline {subsection}{\numberline {3.3}Red de barreras}{6}{subsection.3.3}%
-\contentsline {section}{\numberline {4}Conclusiones}{6}{section.4}%
+\contentsline {subsubsection}{\numberline {3.1.1}Evolución espacio--temporal}{7}{subsubsection.3.1.1}%
+\contentsline {subsubsection}{\numberline {3.1.2}Análisis de convergencia}{8}{subsubsection.3.1.2}%
+\contentsline {subsection}{\numberline {3.2}Barrera rectangular única y potencial de Dirac}{10}{subsection.3.2}%
+\contentsline {subsection}{\numberline {3.3}Barridos de altura y anchura de la barrera}{12}{subsection.3.3}%
+\contentsline {subsection}{\numberline {3.4}Red de barreras}{12}{subsection.3.4}%
+\contentsline {subsection}{\numberline {3.5}Comparación conjunta de configuraciones}{14}{subsection.3.5}%
+\contentsline {section}{\numberline {4}Conclusiones}{15}{section.4}%

@@ -280,11 +280,12 @@ Crank--Nicolson.
 \label{sec:orgb23dbd5}
 El primer caso de estudio será el de la partícula libre para el cual el potencial es nulo para todo \(x\) y \(t\). Como se ha visto anteriormente, la ecuación de Schrödinger en este caso se reduce a la ecuación \eqref{eq:schrodinger-free}. Se introducirán, a continuación, aspectos relevantes relativos al código.
 
-El primero de ellos será la definición de parámetros. Para ello, se ha optado por definir todos los valores necesarios para la correcta ejecución de los distintos estudios sobre una estructura de \texttt{dataclasses} y en un fichero aparte llamado \texttt{config.py}. Esta decisión se fundamenta en simplificar al máximo posible los argumentos de entrada de las distintas funciones que se construyan. Idealmente, los parámetros de entrada se definirán exclusivamente sobre este archivo. Se presentan las principales \textit{dataclasses} con sus valores por defecto y el significado de cada una de ellas en la siguiente Tabla \ref{tab:parametros}:
+El primero de ellos será la definición de parámetros. Para ello, se ha optado por definir todos los valores necesarios para la correcta ejecución de los distintos estudios sobre una estructura de \texttt{dataclasses} y en un fichero aparte llamado \texttt{config.py}. Esta decisión se fundamenta en simplificar al máximo posible los argumentos de entrada de las distintas funciones que se construyan. Idealmente, los parámetros de entrada se definirán exclusivamente sobre este archivo. No obstante, también será posible indicar al programa un fichero de datos con un formato específico a través del cual el programa leerá y sustituirá dichos valores dentro de las propias \textit{dataclasses}. Se presentan las principales de estas estructuras junto con sus valores por defecto y el significado de cada una de ellas en el siguiente Cuadro~\ref{tab:parametros}:
 
 \begin{table}[htbp]
   \caption{\label{tab:parametros}Parámetros de configuración de las simulaciones numéricas}
   \centering
+  \small
   \begin{tabular}{|llrl|}
     \hline
     Clase & Campo & Valor por defecto & Significado\\
@@ -306,34 +307,227 @@ El primero de ellos será la definición de parámetros. Para ello, se ha optado
   \end{tabular}
 \end{table}
 
-A partir de estos parámetros se construye el caso seleccionado por el usuario, a través de la especificación por consola. En este caso inicial de partícula libre, correspondería con el caso \texttt{free}. El resto de casos principales considerados son
+A partir de estos parámetros se construye el caso seleccionado por el usuario mediante la interfaz de línea de comandos. Las ejecuciones concretas pueden sobrescribir cualquiera de estos valores; la configuración efectiva se archiva junto con los resultados de cada simulación. En este caso inicial de partícula libre, la ejecución corresponde con el caso \texttt{free}. El resto de casos principales considerados son:
 
+\begin{itemize}
+  \item \texttt{free}: partícula libre, con potencial nulo y solución analítica de referencia.
+  \item \texttt{barrier}: barrera rectangular única.
+  \item \texttt{barrier\_height\_sweep}: barrido sistemático de la altura de la barrera.
+  \item \texttt{barrier\_width\_sweep}: barrido sistemático de la anchura de la barrera.
+  \item \texttt{lattice}: red periódica de barreras equiespaciadas.
+  \item \texttt{dirac}: potencial de Dirac aproximado sobre la malla.
+\end{itemize}
 
+Con independencia del caso concreto, el flujo de trabajo seguido es siempre el mismo. En primer lugar se construyen las mallas espacial y temporal a partir de los parámetros de configuración. A continuación se define el potencial \(V(x)\) y se genera el estado inicial \(\psi(x,0)\) como una superposición normalizada de paquetes gaussianos. El estado se evoluciona temporalmente mediante Crank--Nicolson y, sobre la solución obtenida, se calculan las magnitudes físicas de interés: densidad de probabilidad, normalización, posición media, anchura, reflexión, transmisión y probabilidad retenida en la región del potencial. Finalmente, se realiza el análisis de error y convergencia, se generan las figuras y se archiva un fichero de resultados con los parámetros efectivos de la ejecución. Toda esta organización permite repetir un experimento con una configuración distinta sin modificar el núcleo numérico y garantiza la trazabilidad y reproducibilidad de cada resultado.
 
+Atendiendo a este primer caso de partícula libre, su interés radica en que dispone de la solución analítica \eqref{eq:gaussian-solution}, lo que permite validar cuantitativamente la implementación antes de introducir potenciales externos.
 
-\subsection{Pozo de potencial, barrera única}
+\subsubsection{Evolución espacio--temporal}
+
+En la Figura~\ref{fig:particula-libre-ev-temporal} se representa la densidad de probabilidad \(|\psi(x,t)|^2\) en el plano \(x\)--\(t\), junto con sus curvas de nivel. La traza dominante avanza con una pendiente aproximadamente constante, de acuerdo con la velocidad de grupo
+\[
+v_g=\left.\frac{\partial \omega}{\partial k}\right|_{k=k_0}=k_0,
+\]
+que en las unidades empleadas coincide con el número de onda central. La ausencia de una segunda rama en el mapa espacio--temporal confirma que no se producen reflexiones falsas no deseadas en las fronteras del dominio. Al mismo tiempo, se observa un ensanchamiento progresivo del paquete de onda y una disminución de su amplitud máxima, consecuencia de la dispersión de la ecuación de Schrödinger libre.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/particula_libre_ev_temporal.pdf}
+  \caption{Evolución temporal de la densidad de probabilidad para la partícula libre. La traza diagonal indica propagación con velocidad de grupo \(v_g=k_0\); no aparecen ramas reflejadas en las fronteras del dominio.}
+  \label{fig:particula-libre-ev-temporal}
+\end{figure}
+
+La anchura del paquete se compara con la predicción analítica \eqref{eq:wavepacket-width} en la Figura~\ref{fig:particula-libre-width}. Los valores numéricos reproducen la curva analítica dentro del tamaño de los marcadores.
+
+Aunque la dependencia exacta de la anchura con el tiempo no es lineal, presenta dos comportamientos diferenciados. Para tiempos pequeños (véase primeros tiempos representados en la figura), su crecimiento es aproximadamente cuadrático, mientras que para tiempos suficientemente grandes se alcanza un régimen asintóticamente lineal,
+
+\[
+\sigma_x(t)\simeq \frac{t}{2\sigma},
+\]
+
+cuya pendiente depende inversamente de la anchura inicial del paquete. Este último comportamiento explica la tendencia aproximadamente lineal que se observa en la gráfica para los tiempos considerados. Así, la dispersión es tanto más rápida cuanto menor es la anchura inicial, una primera comprobación de que la evolución temporal reproduce correctamente la dinámica del paquete y no solo su posición media.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.72\linewidth]{../figures/comparativesigmavalues.pdf}
+  \caption{Anchura numérica del paquete \(\sigma_x(t)\) frente a la solución analítica \eqref{eq:wavepacket-width}. La coincidencia se mantiene durante toda la evolución representada.}
+  \label{fig:particula-libre-width}
+\end{figure}
+
+\subsubsection{Análisis de convergencia}
+
+Para cuantificar la precisión del método se define el error en norma \(L_2\) entre la solución numérica y la solución analítica,
+\begin{equation}
+  \label{eq:l2-error}
+  E_{L_2}(t)=
+  \left[
+    \int
+    \left|
+    \psi_{\mathrm{numerica}}(x,t)-\psi_{\mathrm{analitica}}(x,t)
+    \right|^2
+    \,dx
+  \right]^{1/2},
+\end{equation}
+evaluado sobre la malla espacial. En el estudio de convergencia espacial se mantiene fijo el paso temporal y se varía el número de puntos espaciales, mientras que en el estudio temporal se mantiene fija la malla espacial y se compara con una solución de referencia calculada con una resolución temporal más fina.
+
+Los resultados se presentan en las Figuras~\ref{fig:conv-espacial} y~\ref{fig:conv-temporal}. En escala logarítmica, el error frente a \(\Delta x\) presenta una pendiente \(p\approx 1.94\), mientras que el error frente a \(\Delta t\) presenta \(p\approx 2.12\). Ambos valores son compatibles con un orden de convergencia próximo a dos. El orden espacial ligeramente inferior a dos se explica por la contribución del error temporal fijo y por la representación de las fronteras; el orden temporal ligeramente superior a dos es consistente con el régimen asintótico y con el uso de una solución de referencia más fina. En definitiva, el análisis actual confirma que el esquema de Crank--Nicolson reproduce correctamente el orden teórico esperado para el problema, pudiendo avanzar hacia implementaciones de potenciales no triviales.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.72\linewidth]{../figures/convergenciaespacial.pdf}
+  \caption{Convergencia espacial del error \(L_2\). La pendiente estimada en escala logarítmica es \(p\approx 1.94\), próxima al orden dos esperado para diferencias finitas centradas.}
+  \label{fig:conv-espacial}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.72\linewidth]{../figures/convergenciatemporal.pdf}
+  \caption{Convergencia temporal del error \(L_2\). La pendiente estimada es \(p\approx 2.12\), compatible con el orden dos del esquema de Crank--Nicolson.}
+  \label{fig:conv-temporal}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{\label{tab:convergencia}Órdenes de convergencia estimados para la partícula libre.}
+  \begin{tabular}{|lcc|}
+    \hline
+    Estudio & Variable & Orden estimado \(p\)\\
+    \hline
+    Convergencia espacial & \(\Delta x\) & 1.94\\
+    Convergencia temporal & \(\Delta t\) & 2.12\\
+    \hline
+  \end{tabular}
+\end{table}
+
+\subsection{Barrera rectangular única y potencial de Dirac}
 \label{sec:orgdfbebc9}
+
+Una vez validado el núcleo numérico, se introduce un potencial externo independiente del tiempo. Para una barrera rectangular de altura \(V_0\) definida en el intervalo \([x_1,x_2]\), se definen las probabilidades de reflexión, transmisión y permanencia en la barrera como
+\begin{equation}
+\label{eq:RTP}
+R(t)=\int_{x<x_1}|\psi(x,t)|^2\,dx,
+\qquad
+T(t)=\int_{x>x_2}|\psi(x,t)|^2\,dx,
+\qquad
+P(t)=\int_{x_1}^{x_2}|\psi(x,t)|^2\,dx.
+\end{equation}
+La conservación de la probabilidad exige que, al tiempo final,
+\begin{equation}
+\label{eq:balance-rpt}
+R+T+P\simeq 1,
+\end{equation}
+siempre que el paquete haya abandonado la región de dispersión y no haya alcanzado las fronteras del dominio. La separación entre \(R+T\) y la unidad es precisamente una medida de la probabilidad retenida en el obstáculo.
+
+En la Figura~\ref{fig:barrera-ev-temporal} se muestra la evolución del paquete al interaccionar con una barrera rectangular. La traza incidente se divide en dos contribuciones al alcanzar el potencial: una rama reflejada, que se propaga hacia la izquierda, y una rama transmitida, que continúa hacia la derecha. La presencia simultánea de ambas ramas es el rasgo característico del efecto túnel cuántico. A diferencia del caso clásico, la transmisión no se anula aunque la energía media del paquete sea inferior a la altura de la barrera.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/barrera_de_potencial_ev_temporal.pdf}
+  \caption{Evolución temporal de la densidad de probabilidad para una barrera rectangular única. La región central corresponde al potencial; la traza incidente se divide en una rama reflejada y otra transmitida.}
+  \label{fig:barrera-ev-temporal}
+\end{figure}
+
+La evolución de \(R(t)\) y \(T(t)\) se representa en la Figura~\ref{fig:barrera-rt}. Antes de que el paquete alcance la barrera, \(R\) y \(T\) son prácticamente nulas. Durante la interacción, \(R+T\) es inferior a la unidad porque una parte de la probabilidad permanece dentro de la región del potencial. Una vez que el paquete se aleja, ambas curvas se estabilizan y el balance \(R+T+P\simeq 1\) se recupera. En la ejecución del lote comparativo con \(V_0=1\) y una anchura \(a=x_2-x_1=2\), se obtiene \(R\approx 0.248\), \(T\approx 0.750\) y \(P\approx 8\times 10^{-4}\), de modo que \(R+T+P\approx 0.999\).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.72\linewidth]{../figures/20261101_172604_61272_barrera_1paquete/reflection_transmission.pdf}
+  \caption{Reflexión y transmisión acumuladas en función del tiempo para una barrera rectangular con \(V_0=1\) y \(a=x_2-x_1=2\). La curva \(R(t)+T(t)\) se aproxima a la unidad cuando el paquete abandona la región del potencial.}
+  \label{fig:barrera-rt}
+\end{figure}
+
+El potencial de Dirac se introduce como un caso límite de barrera de anchura muy pequeña. Sobre la malla, se aproxima por un valor \(V_0\) en el punto más próximo a la posición especificada del potencial, de modo que su anchura efectiva es del orden de \(\Delta x\). Esta regularización implica que el resultado numérico depende de la resolución espacial, pero permite estudiar cualitativamente el efecto de una discontinuidad puntual. En la Figura~\ref{fig:dirac-ev-temporal} se observa que el potencial de Dirac también produce una división del paquete en una componente reflejada y otra transmitida, sin que exista una región espacial extendida donde la energía sea inferior al potencial. Para \(V_0=1\) se obtiene \(R\approx 0.098\) y \(T\approx 0.900\), lo que confirma que la reflexión es un efecto puramente cuántico asociado a la discontinuidad del potencial.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/20261101_172604_61272_dirac_1paquete/potencial_de_dirac_ev_temporal.pdf}
+  \caption{Evolución temporal de la densidad de probabilidad para un potencial de Dirac aproximado sobre la malla. La discontinuidad puntual genera reflexión y transmisión sin una región prohibida de anchura finita.}
+  \label{fig:dirac-ev-temporal}
+\end{figure}
+
+\subsection{Barridos de altura y anchura de la barrera}
+\label{sec:org7329fce}
+
+Para estudiar la dependencia de la reflexión y la transmisión con los parámetros del obstáculo se realizan dos barridos independientes. En el primero se mantiene fija la anchura de la barrera y se varía su altura \(V_0\); en el segundo se mantiene fija la altura y se varía la anchura \(a=x_2-x_1\). En ambos casos se conserva el mismo estado inicial, de modo que las diferencias observadas pueden atribuirse exclusivamente al cambio en el potencial. Cada barrido requiere una simulación completa por cada valor del parámetro, lo que permite construir curvas \(R(V_0)\), \(T(V_0)\), \(R(a)\) y \(T(a)\).
+
+La Figura~\ref{fig:barrido-altura} muestra la reflexión y la transmisión frente a la altura de la barrera, junto con el balance de probabilidad. La línea vertical indica la energía media inicial del paquete, \(E_0=k_0^2/2\). Para \(V_0<E_0\), la transmisión domina sobre la reflexión; al aumentar \(V_0\), \(R\) crece de forma monótona y \(T\) disminuye. En torno a \(V_0=E_0\), ambas probabilidades se aproximan a \(0.5\), si bien la reflexión por encima de la barrera no desaparece debido a la discontinuidad del potencial. Para \(V_0>E_0\), la transmisión continúa siendo distinta de cero, lo que constituye una manifestación directa del efecto túnel. En particular, para \(V_0=4\) se obtiene todavía \(T\approx 0.14\). El balance \(R+T\) se mantiene próximo a la unidad en todo el barrido, con desviaciones inferiores a \(5\times10^{-4}\), lo que confirma la consistencia de las simulaciones.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/barrido_altura_barrera.pdf}
+  \caption{Reflexión y transmisión frente a la altura de la barrera \(V_0\) (izquierda) y balance de probabilidad \(R+T\) (derecha). La línea vertical señala la energía media inicial \(E_0\).}
+  \label{fig:barrido-altura}
+\end{figure}
+
+La Figura~\ref{fig:barrido-anchura} presenta el barrido de anchura para una altura fija \(V_0=1\). Al aumentar la anchura, la reflexión crece y la transmisión disminuye, pero el cambio es cada vez menor: para anchuras superiores a \(1.5\), ambas magnitudes tienden a saturarse. Este comportamiento es coherente con el hecho de que la energía media del paquete sea superior a la altura de la barrera; en este régimen no se espera un decaimiento exponencial de la transmisión, sino una variación suave modulada por los efectos de interferencia dentro de la barrera. Los valores obtenidos pasan de \(R\approx 0.046\) y \(T\approx 0.955\) para \(a=0.25\) a \(R\approx 0.218\) y \(T\approx 0.782\) para \(a=3\). El balance \(R+T\) se mantiene nuevamente próximo a la unidad.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/barrido_anchura_barrera.pdf}
+  \caption{Reflexión y transmisión frente a la anchura de la barrera \(a=x_2-x_1\) (izquierda) y balance de probabilidad \(R+T\) (derecha) para \(V_0=1\).}
+  \label{fig:barrido-anchura}
+\end{figure}
+
 \subsection{Red de barreras}
 \label{sec:org258b63e}
 
-\begin{verbatim}
-import numpy as np
-x = np.linspace(0,10)
-print(x)
-\end{verbatim}
+La red de barreras se construye repitiendo el potencial rectangular con un periodo \(p=(x_2-x_1)+\text{gap}\). Este sistema permite estudiar cómo se combinan las reflexiones parciales de cada obstáculo y en qué medida la interferencia entre barreras modifica la transmisión global. Para el análisis se toman como límites exteriores de la red la primera y la última barrera, de modo que la probabilidad retenida \(P\) incluye tanto el interior de cada barrera como las regiones comprendidas entre ellas.
+
+En la Figura~\ref{fig:red-barreras} se observa que el paquete sufre reflexiones parciales sucesivas al atravesar la red. A diferencia de la barrera única, aparecen múltiples frentes secundarios y regiones donde la probabilidad queda temporalmente confinada entre barreras. Este confinamiento transitorio se traduce en valores de \(R+T\) inferiores a la unidad durante una parte de la evolución, que se recuperan al incluir la probabilidad retenida en la red. La interferencia entre las ondas reflejadas y transmitidas por cada obstáculo hace que la transmisión global no pueda describirse como el producto de transmisiones independientes.
 
 \begin{figure}[htbp]
-  \centering \includegraphics[width=\linewidth]{../figures/red_de_barreras_ev_temporal.pdf}
-  \caption{Red de barreras}
-  \label{fig:red-de-barreras}
+  \centering
+  \includegraphics[width=\linewidth]{../figures/red_de_barreras_ev_temporal.pdf}
+  \caption{Evolución temporal de la densidad de probabilidad en una red de barreras equiespaciadas. Las bandas verticales indican las posiciones de los obstáculos; se aprecian reflexiones parciales sucesivas y confinamiento transitorio entre barreras.}
+  \label{fig:red-barreras}
 \end{figure}
 
+La Figura~\ref{fig:red-reflexion-transmision} muestra la evolución de \(R(t)\), \(T(t)\) y su suma. Las curvas presentan oscilaciones y cambios de pendiente asociados a la llegada sucesiva del paquete a las distintas barreras. Cuando el paquete abandona la red, \(R\) y \(T\) se estabilizan y el balance se aproxima a la unidad al añadir la contribución de \(P\). En el lote comparativo, una red de tres barreras con \(V_0=1\), anchura \(a=1\) y separación \(2\) proporciona \(R\approx 0.315\), \(T\approx 0.627\) y \(P\approx 0.053\), mientras que una red de cinco barreras con \(V_0=1\), \(a=1\) y separación \(1\) proporciona \(R\approx T\approx 0.445\) y \(P\approx 0.104\). En ambos casos, \(R+T+P\) difiere de la unidad en menos de un \(0.6\%\), lo que valida el balance de probabilidad dentro de la precisión de la integración numérica.
 
 \begin{figure}[htbp]
-  \centering \includegraphics[width=\linewidth]{../figures/reflection_transmission.pdf}
-  \caption{Reflexión y transmisión.}
-  \label{fig:red-de-barreras_reflexionytransmision}
+  \centering
+  \includegraphics[width=0.72\linewidth]{../figures/reflection_transmission.pdf}
+  \caption{Reflexión y transmisión acumuladas en función del tiempo para una red de barreras. Las oscilaciones reflejan la llegada sucesiva del paquete a los distintos obstáculos.}
+  \label{fig:red-reflexion-transmision}
 \end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \caption{\label{tab:balance-lote}Balance de probabilidad al tiempo final para distintas configuraciones del lote comparativo. \(P\) representa la probabilidad retenida en la región del potencial o de la red.}
+  \begin{tabular}{|lcccccc|}
+    \hline
+    Caso & \(V_0\) & \(a\) & \(n\) & \(R\) & \(T\) & \(R+T+P\)\\
+    \hline
+    Barrera única & 1.0 & 2.0 & 1 & 0.248 & 0.750 & 0.999\\
+    Barrera alta  & 2.0 & 4.0 & 1 & 0.716 & 0.255 & 0.999\\
+    Dirac         & 1.0 & --  & 1 & 0.098 & 0.900 & 0.998\\
+    Red           & 1.0 & 1.0 & 3 & 0.315 & 0.627 & 0.995\\
+    Red           & 1.0 & 1.0 & 5 & 0.445 & 0.445 & 0.994\\
+    \hline
+  \end{tabular}
+\end{table}
+
+\subsection{Comparación conjunta de configuraciones}
+\label{sec:comparacion-lote}
+
+La Figura~\ref{fig:comparacion-lote} reúne los mapas espacio--temporales de las configuraciones estudiadas: barrera única con uno y dos paquetes, barrera alta, potencial de Dirac con uno y dos paquetes y redes de tres y cinco barreras. Esta representación conjunta permite comprobar la coherencia del método en escenarios con distinto número de obstáculos y de paquetes iniciales. En los casos con dos paquetes, estos se lanzan en sentidos opuestos y con posiciones simétricas, de modo que la interacción con el potencial conserva la simetría del problema. Para la barrera única con dos paquetes se obtiene \(R\approx T\approx 0.499\), lo que refleja que cada paquete se divide en dos componentes y que la simetría espacial se mantiene. En las redes, la estructura de múltiples reflexiones es visible tanto con uno como con dos paquetes, si bien el número de frentes y la distribución de probabilidad dependen del número de obstáculos y de la separación entre ellos.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{../figures/comparacion_lote.pdf}
+  \caption{Comparación conjunta de las configuraciones analizadas: barrera única, barrera alta, potencial de Dirac y redes de tres y cinco barreras, con uno y dos paquetes iniciales. Cada panel muestra la densidad de probabilidad en el plano \(x\)--\(t\).}
+  \label{fig:comparacion-lote}
+\end{figure}
+
+En todas las ejecuciones del lote, la normalización se conserva hasta precisión de máquina, con una desviación máxima del orden de \(10^{-14}\). Las diferencias apreciables en \(R+T\) respecto de la unidad se explican, por tanto, por la probabilidad retenida en la región del potencial y por la integración trapezoidal de las colas del paquete, no por una pérdida de norma del esquema. Este resultado refuerza la validez del método y permite interpretar las diferencias entre configuraciones como efectos físicos asociados al potencial y a la interferencia.
+
 \section{Conclusiones}
 \label{sec:org6b61ed8}
+
+En este trabajo se ha implementado y validado un simulador unidimensional de la ecuación de Schrödinger dependiente del tiempo basado en el esquema de Crank--Nicolson. La comparación con la solución analítica del paquete gaussiano libre ha permitido comprobar que la evolución de la posición media y de la anchura reproduce el comportamiento teórico. El análisis del error \(L_2\) proporciona órdenes de convergencia \(p\approx 1.94\) en espacio y \(p\approx 2.12\) en tiempo, compatibles con la precisión de segundo orden esperada para el método.
+
+La conservación de la normalización se mantiene hasta precisión de máquina en las ejecuciones realizadas. En presencia de potenciales, el balance \(R+T+P\simeq 1\) se satisface dentro de la precisión de la discretización, lo que confirma que la probabilidad retenida en la región del potencial explica las desviaciones de \(R+T\) respecto de la unidad. Los barridos de altura y anchura muestran que la reflexión crece con la altura y con la anchura de la barrera, mientras que la transmisión disminuye, sin anularse en el régimen \(V_0>E_0\). Este comportamiento constituye una manifestación clara del efecto túnel cuántico. La red de barreras evidencia, además, que la interferencia entre obstáculos modifica la transmisión global y produce confinamiento transitorio de probabilidad entre barreras.
+
+El trabajo se ha organizado mediante una arquitectura modular que separa configuración, cálculo, análisis y presentación de resultados. Esta separación facilita la reproducibilidad de los experimentos y permite incorporar nuevos potenciales o condiciones iniciales sin modificar el núcleo numérico. Como limitaciones, cabe señalar que el estudio se restringe al caso unidimensional, a potenciales independientes del tiempo y a condiciones de contorno de Dirichlet. La aproximación del potencial de Dirac sobre la malla introduce además una dependencia explícita con \(\Delta x\). Como líneas de trabajo futuro se plantean la incorporación de condiciones de contorno absorbentes o capas perfectamente adaptadas para evitar reflexiones espurias, la extensión a dos y tres dimensiones, el tratamiento de potenciales dependientes del tiempo y la inclusión de tests automatizados que verifiquen la norma, el balance de probabilidad y los órdenes de convergencia.
+
 \end{document}

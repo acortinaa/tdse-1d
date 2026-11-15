@@ -11,9 +11,11 @@ def probability_density(
 def normalization(
     x: np.ndarray,
     psi: np.ndarray,
+    probability: np.ndarray | None = None,
 ) -> np.ndarray:
 
-    probability = probability_density(psi)
+    if probability is None:
+        probability = probability_density(psi)
 
     return np.trapezoid(
         probability,
@@ -63,20 +65,25 @@ def reflection_transmission(
     psi: np.ndarray,
     x1: float,
     x2: float,
+    probability: np.ndarray | None = None,
 ) -> tuple[float, float]:
 
-    probability = probability_density(psi)
+    if probability is None:
+        # Solo se necesita el último instante: evitamos construir |psi|^2 completo.
+        probability_final = np.abs(psi[-1]) ** 2
+    else:
+        probability_final = probability[-1]
 
     mask_left = x < x1
     mask_right = x > x2
 
     R = np.trapezoid(
-        probability[-1, mask_left],
+        probability_final[mask_left],
         x[mask_left],
     )
 
     T = np.trapezoid(
-        probability[-1, mask_right],
+        probability_final[mask_right],
         x[mask_right],
     )
 
@@ -89,31 +96,25 @@ def reflection_transmission_over_time(
     psi: np.ndarray,
     x1: float,
     x2: float,
+    probability: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
 
-    probability = np.abs(psi) ** 2
+    if probability is None:
+        probability = probability_density(psi)
 
     mask_left = x < x1
     mask_right = x > x2
 
-    R = np.array(
-        [
-            np.trapezoid(
-                probability[i, mask_left],
-                x[mask_left],
-            )
-            for i in range(len(t))
-        ]
+    R = np.trapezoid(
+        probability[:, mask_left],
+        x[mask_left],
+        axis=1,
     )
 
-    T = np.array(
-        [
-            np.trapezoid(
-                probability[i, mask_right],
-                x[mask_right],
-            )
-            for i in range(len(t))
-        ]
+    T = np.trapezoid(
+        probability[:, mask_right],
+        x[mask_right],
+        axis=1,
     )
 
     return R, T

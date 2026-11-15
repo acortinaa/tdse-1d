@@ -9,9 +9,9 @@ from pathlib import Path
 class GridParameters:
     """Parámetros que definen el mallado espacial y temporal empleado en la ejecución de los distintos estudios"""
 
-    tf: float = 100.0  # tiempo final
-    xmin: float = -100.0  # valor mínimo de intervalo espacial
-    xmax: float = 100.0  # valor máximo de intervalo espacial
+    tf: float = 20.0  # tiempo final
+    xmin: float = -40.0  # valor mínimo de intervalo espacial
+    xmax: float = 90.0  # valor máximo de intervalo espacial
 
     # Resolución deseada. Estos parámetros han de ser optimizados a través de la correcta convergencia espacial y temporal del método numérico empleado (en este caso, Crank--Nicolson). Véase tendencia del error L_2.
     dx_target: float = 0.05
@@ -32,9 +32,7 @@ class GridParameters:
 class WavePacketParameters:
     """Parámetros relativos a la inicialización de uno o varios paquetes de onda"""
 
-    x0: float = (
-        GridParameters.xmin // 10
-    ) * 9  # Posición inicial del paquete (valor por defecto)
+    x0: float = -10.0  # Posición inicial del paquete (valor por defecto)
     k0: float = 2.0
     sigma: float = 1.0  # Anchura del paquete
     n_packets: int = 1  # Número de paquetes
@@ -107,11 +105,7 @@ def _convert_value(value: str, current_value) -> object:
         return float(value)
 
     if isinstance(current_value, tuple):
-        return tuple(
-            float(part.strip())
-            for part in value.split(",")
-            if part.strip()
-        )
+        return tuple(float(part.strip()) for part in value.split(",") if part.strip())
 
     return value
 
@@ -157,9 +151,7 @@ def load_parameters(path: str | Path, base: Parameters | None = None) -> Paramet
             )
 
         if "=" not in line:
-            raise ValueError(
-                f"{path}:{line_number}: se esperaba 'clave = valor'"
-            )
+            raise ValueError(f"{path}:{line_number}: se esperaba 'clave = valor'")
 
         key, value = line.split("=", 1)
         key = key.strip()
