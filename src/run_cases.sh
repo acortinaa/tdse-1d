@@ -25,6 +25,7 @@ GRID=(--tf 20 --xmin -40 --xmax 40 --dx 0.5 --dt 0.05)
 # 1) Una barrera rectangular y un paquete.
 "$PYTHON_BIN" main.py barrier \
   --run-id "${BATCH_ID}_barrera_1paquete" \
+  --save-data "results_${BATCH_ID}_barrera_1paquete.csv" \
   "${GRID[@]}" \
   --packets 1 --x0 -15 \
   --V0 1.0 --x1 -1 --x2 1
@@ -32,6 +33,7 @@ GRID=(--tf 20 --xmin -40 --xmax 40 --dx 0.5 --dt 0.05)
 # 2) La misma barrera, pero con dos paquetes.
 "$PYTHON_BIN" main.py barrier \
   --run-id "${BATCH_ID}_barrera_2paquetes" \
+  --save-data "results_${BATCH_ID}_barrera_2paquetes.csv" \
   "${GRID[@]}" \
   --packets 2 --x0 -15 15 \
   --V0 1.0 --x1 -1 --x2 1
@@ -39,6 +41,7 @@ GRID=(--tf 20 --xmin -40 --xmax 40 --dx 0.5 --dt 0.05)
 # 3) Una barrera más alta y ancha.
 "$PYTHON_BIN" main.py barrier \
   --run-id "${BATCH_ID}_barrera_alta" \
+  --save-data "results_${BATCH_ID}_barrera_alta.csv" \
   "${GRID[@]}" \
   --packets 1 --x0 -15 \
   --V0 2.0 --x1 -2 --x2 2
@@ -46,6 +49,7 @@ GRID=(--tf 20 --xmin -40 --xmax 40 --dx 0.5 --dt 0.05)
 # 4) Red de tres barreras y un paquete.
 "$PYTHON_BIN" main.py lattice \
   --run-id "${BATCH_ID}_red_3barreras" \
+  --save-data "results_${BATCH_ID}_red_3barreras.csv" \
   "${GRID[@]}" \
   --packets 1 --x0 -15 \
   --V0 1.0 --x1 -2 --x2 -1 \
@@ -54,6 +58,7 @@ GRID=(--tf 20 --xmin -40 --xmax 40 --dx 0.5 --dt 0.05)
 # 5) Red de cinco barreras y dos paquetes.
 "$PYTHON_BIN" main.py lattice \
   --run-id "${BATCH_ID}_red_5barreras_2paquetes" \
+  --save-data "results_${BATCH_ID}_red_5barreras_2paquetes.csv" \
   "${GRID[@]}" \
   --packets 2 --x0 -15 15 \
   --V0 1.0 --x1 -3 --x2 -2 \
@@ -62,6 +67,7 @@ GRID=(--tf 20 --xmin -40 --xmax 40 --dx 0.5 --dt 0.05)
 # 6) Potencial de Dirac y un paquete.
 "$PYTHON_BIN" main.py dirac \
   --run-id "${BATCH_ID}_dirac_1paquete" \
+  --save-data "results_${BATCH_ID}_dirac_1paquete.csv" \
   "${GRID[@]}" \
   --packets 1 --x0 -15 \
   --V0 1.0 --x1 0
@@ -69,6 +75,7 @@ GRID=(--tf 20 --xmin -40 --xmax 40 --dx 0.5 --dt 0.05)
 # 7) Potencial de Dirac más intenso y dos paquetes.
 "$PYTHON_BIN" main.py dirac \
   --run-id "${BATCH_ID}_dirac_2paquetes" \
+  --save-data "results_${BATCH_ID}_dirac_2paquetes.csv" \
   "${GRID[@]}" \
   --packets 2 --x0 -15 15 \
   --V0 2.0 --x1 0

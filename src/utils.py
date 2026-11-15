@@ -1,4 +1,7 @@
 from dataclasses import fields
+import gzip
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
@@ -96,28 +99,172 @@ def _flatten_parameters(
     }
 
 
-def save_results_csv(
-    results: dict,
-    params,
-    study: str,
-    filename: str | None = None,
-) -> None:
-    """Guarda x, t, |psi|^2 y los parámetros en un CSV de la ejecución actual."""
+_SAVE_FORMATS = {
+    ".csv": "csv",
+    ".csv.gz": "csv.gz",
+    ".npz": "npz",
+    ".txt": "text",
+    ".dat": "text",
+    ".xyz": "text",
+}
+
+
+def _save_kind(filename: str) -> str:
+    """Devuelve el formato de guardado a partir de la extensión."""
+
+    lowered = str(filename).lower()
+
+    if lowered.endswith(".csv.gz"):
+        return "csv.gz"
+
+    suffix = Path(lowered).suffix
+
+    if suffix not in _SAVE_FORMATS:
+        # lista de valores permitidos:
+        allowed = ", ".join(sorted(_SAVE_FORMATS))
+        raise ValueError(
+            f"formato no soportado para guardar datos: {filename!r}. "
+            f"Usa uno de: {allowed}."
+        )
+
+    return _SAVE_FORMATS[suffix]    # selección de la extensión deseada
+
+
+def validate_save_filename(filename: str) -> None:
+    """Comprueba que la extensión del archivo de datos es válida."""
+
+    _save_kind(filename)
+
+
+def _data_arrays(results: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+    """Extrae y valida x, t y probability del diccionario de resultados."""
 
     required = ("x", "t", "probability")
 
+    # Comprobación de completitud de los resultados obtenidos. Idealmente, esta condición no se debe dar nunca.
     if not all(key in results for key in required):
-        print("\nNo se guarda CSV: el estudio no devuelve x, t y probability.")
+        print(
+            "\nNo se guardan datos: el estudio no devuelve x, t y probability."
+        )
         return None
 
     x = np.asarray(results["x"])
     t = np.asarray(results["t"])
     probability = np.asarray(results["probability"])
 
+    # Comprobación de la forma de los resultados. Necesariamente ha de ser (len(t), len(x)) la forma de probability.
     if probability.shape != (len(t), len(x)):
         raise ValueError(
-            "La forma de probability debe ser (len(t), len(x)) para guardar el CSV."
+            "La forma de probability debe ser (len(t), len(x)) para guardar los datos."
         )
+
+    return x, t, probability
+
+
+def _save_csv(
+    filepath: Path,
+    metadata: dict,
+    x: np.ndarray,
+    t: np.ndarray,
+    probability: np.ndarray,
+    compressed: bool,
+) -> None:
+    """Guarda el CSV por bloques para mantener un uso de memoria acotado."""
+
+    rows_per_chunk = max(1, 250000 // len(x))
+
+    # Uso de gzip.open en el caso de que el fichero sea un fichero comprimido.
+    open_file = gzip.open if compressed else open
+
+    with open_file(filepath, "wt", newline="", encoding="utf-8") as handle:
+        write_header = True
+
+        for start in range(0, len(t), rows_per_chunk):
+            end = min(start + rows_per_chunk, len(t))
+
+            block = dict(metadata)
+            block["t"] = np.repeat(t[start:end], len(x))    # se repiten los valores temporales tantas veces como valores espaciales haya: un instante temporal, varios valores espaciales.
+            block["x"] = np.tile(x, end - start)    # repite el array de x (end - start) veces.
+            block["probability"] = probability[start:end].reshape(-1)   # bloque de probabilidades
+
+            # Uso de pandas para guardar el bloque como DataFrame
+            df = pd.DataFrame(block)
+
+            # transformándolo a csv
+            df.to_csv(
+                handle,
+                index=False,
+                header=write_header,
+                float_format="%.10g",
+            )
+
+            write_header = False
+
+
+def _save_text(
+    filepath: Path,
+    metadata: dict,
+    x: np.ndarray,
+    t: np.ndarray,
+    probability: np.ndarray,
+) -> None:
+    """Guarda una tabla de texto con x, t y |psi|^2."""
+
+    rows_per_chunk = max(1, 250_000 // len(x))
+
+    with open(filepath, "w", encoding="utf-8") as handle:
+        for key, value in metadata.items():
+            handle.write(f"# {key} = {value}\n")
+
+        handle.write("# t x probability\n")
+
+        for start in range(0, len(t), rows_per_chunk):
+            end = min(start + rows_per_chunk, len(t))
+
+            block = np.column_stack(
+                (
+                    np.repeat(t[start:end], len(x)),
+                    np.tile(x, end - start),
+                    probability[start:end].reshape(-1),
+                )
+            )
+
+            np.savetxt(handle, block, fmt="%.10g")
+
+
+def _save_npz(
+    filepath: Path,
+    metadata: dict,
+    x: np.ndarray,
+    t: np.ndarray,
+    probability: np.ndarray,
+) -> None:
+    """Guarda los datos y los metadatos en un NPZ comprimido."""
+
+    data_npz = dict(metadata)
+    data_npz["x"] = x
+    data_npz["t"] = t
+    data_npz["probability"] = probability
+
+    np.savez_compressed(filepath, **data_npz)
+
+
+def save_results(
+    results: dict,
+    params,
+    study: str,
+    filename: str,
+) -> Path | None:
+    """Guarda x, t y |psi|^2 en el formato indicado por la extensión."""
+
+    kind = _save_kind(filename)
+
+    arrays = _data_arrays(results)
+
+    if arrays is None:
+        return None
+
+    x, t, probability = arrays
 
     run_dir = get_run_directory()
     metadata = _flatten_parameters(
@@ -126,36 +273,42 @@ def save_results_csv(
         run_id=run_dir.name,
     )
 
-    if filename is None:
-        filename = f"results_{run_dir.name}.csv"
+    filepath = Path(filename)
 
-    filepath = run_dir / filename
+    if not filepath.is_absolute():
+        filepath = run_dir / filepath
 
-    # Escribimos el CSV por bloques para no repetir los metadatos de la
-    # ejecución en memoria para todas las filas a la vez. En mallas grandes
-    # esto suponía varios GB de RAM adicionales.
-    rows_per_chunk = max(1, 250_000 // len(x))
-    header = True
+    filepath.parent.mkdir(parents=True, exist_ok=True)
 
-    for start in range(0, len(t), rows_per_chunk):
-        end = min(start + rows_per_chunk, len(t))
-
-        block = dict(metadata)
-        block["t"] = np.repeat(t[start:end], len(x))
-        block["x"] = np.tile(x, end - start)
-        block["probability"] = probability[start:end].reshape(-1)
-
-        df = pd.DataFrame(block)
-
-        df.to_csv(
-            filepath,
-            index=False,
-            mode="w" if header else "a",
-            header=header,
-        )
-
-        header = False
+    # Diferentes casos para guardar a través de las funciones individuales
+    if kind == "npz":
+        _save_npz(filepath, metadata, x, t, probability)
+    elif kind == "csv":
+        _save_csv(filepath, metadata, x, t, probability, compressed=False)
+    elif kind == "csv.gz":
+        _save_csv(filepath, metadata, x, t, probability, compressed=True)
+    else:
+        _save_text(filepath, metadata, x, t, probability)
 
     print(f"\nResultados guardados en {filepath}")
 
     return filepath
+
+
+def save_results_csv(
+    results: dict,
+    params,
+    study: str,
+    filename: str | None = None,
+) -> Path | None:
+    """Compatibilidad: guarda en CSV dentro del directorio de la ejecución."""
+
+    if filename is None:
+        filename = f"results_{get_run_directory().name}.csv"
+
+    return save_results(
+        results=results,
+        params=params,
+        study=study,
+        filename=filename,
+    )

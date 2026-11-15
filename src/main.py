@@ -2,7 +2,7 @@ import argparse
 from output_paths import init_run_directory
 import time
 
-from utils import print_parameters, save_results_csv
+from utils import print_parameters, save_results, validate_save_filename
 
 from dataclasses import replace
 
@@ -40,6 +40,19 @@ def main():
         default=None,
         metavar="ARCHIVO",
         help="Archivo .xyz, .csv o .txt con parámetros de la simulación.",
+    )
+
+    parser.add_argument(
+        "--save-data",
+        "--save_data",
+        dest="save_data",
+        type=str,
+        default=None,
+        metavar="ARCHIVO",
+        help=(
+            "Guarda x, t y |psi|^2 en ARCHIVO. Formatos: .npz (comprimido), "
+            ".csv, .csv.gz, .txt, .dat o .xyz. Por defecto no se guardan datos."
+        ),
     )
 
     parser.add_argument(
@@ -177,6 +190,12 @@ def main():
     )
 
     args = parser.parse_args()
+
+    if args.save_data is not None:
+        try:
+            validate_save_filename(args.save_data)
+        except ValueError as error:
+            parser.error(str(error))
 
     try:
         base_params = (
@@ -393,11 +412,13 @@ def main():
 
     results = studies[args.study](params)
 
-    save_results_csv(
-        results=results,
-        params=params,
-        study=args.study,
-    )
+    if args.save_data is not None:
+        save_results(
+            results=results,
+            params=params,
+            study=args.study,
+            filename=args.save_data,
+        )
 
     if args.animate:
         from animations import animate_time_evolution
