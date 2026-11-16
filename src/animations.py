@@ -1,6 +1,4 @@
-from pathlib import Path
-
-from output_paths import get_run_directory
+from output_paths import output_file
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -10,7 +8,7 @@ from matplotlib.animation import FuncAnimation, PillowWriter
 def animate_time_evolution(
     results: dict,
     case_name: str,
-    output_path: str | Path | None = None,
+    output_path: str | None = None,
     max_frames: int = 60,
     fps: int = 12,
     dpi: int = 300,
@@ -24,7 +22,7 @@ def animate_time_evolution(
         run_barrier_lattice_study().
     case_name : str
         Identificador del caso: "barrier" o "lattice".
-    output_path : str | Path | None
+    output_path : str | None
         Ruta de salida. Se usa extensión .gif.
     max_frames : int
         Número máximo de fotogramas. Menos fotogramas generan más rápido.
@@ -42,14 +40,15 @@ def animate_time_evolution(
 
     # Si no se especifica una ruta, utilizar el directorio de esta ejecución
     if output_path is None:
-        output_path = get_run_directory() / filenames.get(
-            case_name, f"{case_name}_animacion.gif"
-        )
+        output_path = filenames.get(case_name, f"{case_name}_animacion.gif")
     else:
-        output_path = Path(output_path)
+        output_path = str(output_path)
 
-    # Asegurar que existe el directorio de destino
-    output_path.parent.mkdir(parents=True, exist_ok=True)
+    # Garantizamos la extensión GIF
+    if not output_path.lower().endswith(".gif"):
+        output_path = f"{output_path}.gif"
+
+    output_path = output_file(output_path)
 
     # Comprobamos que disponemos de los datos necesarios
     required = ("x", "t", "V", "probability", "R_t", "T_t", "x1", "x2")
@@ -80,12 +79,6 @@ def animate_time_evolution(
         raise ValueError("Se necesitan al menos dos puntos en cada eje.")
     if max_frames < 2 or fps < 1 or dpi < 40:
         raise ValueError("Usa max_frames >= 2, fps >= 1 y dpi >= 40.")
-
-    # Garantizamos la extensión GIF
-    if output_path.suffix.lower() != ".gif":
-        output_path = output_path.with_suffix(".gif")  # añadimos extensión .gif
-
-    output_path.parent.mkdir(parents=True, exist_ok=True)
 
     # Elegimos los instantes que se renderizarán
     frames = np.unique(

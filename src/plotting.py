@@ -1,6 +1,4 @@
-from pathlib import Path
-
-from output_paths import get_run_directory
+from output_paths import output_file
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -47,9 +45,9 @@ def _save_figure(
     fig,
     filename: str,
     dpi: int = 300,
-) -> Path:
+) -> None:
 
-    filepath = get_run_directory() / filename
+    filepath = output_file(filename)
 
     fig.savefig(
         filepath,
@@ -58,8 +56,6 @@ def _save_figure(
     )
 
     print(f"\nGráfico generado en {filepath}")
-
-    return filepath
 
 
 def plot_comparative_sigma_values(

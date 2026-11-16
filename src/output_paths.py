@@ -1,6 +1,5 @@
 from datetime import datetime
 from pathlib import Path
-import re
 
 # Directorio raíz de todas las figuras
 BASE_FIGURES_DIR = Path(__file__).resolve().parent.parent / "figures"
@@ -11,8 +10,19 @@ _RUN_DIR: Path | None = None
 
 def _sanitize_name(name: str) -> str:
     """Sustituye caracteres no admitidos por guiones bajos."""
-    name = re.sub(r"[^A-Za-z0-9_.-]+", "_", name)
-    name = name.strip("._-")
+
+    clean = []
+    previous_invalid = False
+
+    for char in name:
+        if char.isascii() and (char.isalnum() or char in "_.-"):
+            clean.append(char)
+            previous_invalid = False
+        elif not previous_invalid:
+            clean.append("_")
+            previous_invalid = True
+
+    name = "".join(clean).strip("._-")
 
     if not name:
         raise ValueError("El nombre del directorio no es válido.")
@@ -59,3 +69,16 @@ def get_run_directory() -> Path:
         )
 
     return _RUN_DIR
+
+
+def output_file(filename: str | Path) -> Path:
+    """Resuelve un nombre de archivo dentro del directorio de la ejecución."""
+
+    path = Path(filename)
+
+    if not path.is_absolute():
+        path = get_run_directory() / path
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    return path

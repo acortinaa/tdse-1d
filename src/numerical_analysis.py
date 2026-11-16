@@ -1,4 +1,4 @@
-from output_paths import get_run_directory
+from output_paths import output_file
 import numpy as np
 import matplotlib.pyplot as plt
 from wave_packet import wave_packet_superposition
@@ -320,11 +320,6 @@ def numerical_analysis_cranknicolson(
     # Representación gráfica
 
     if PLOT_CONDITION:
-        get_run_directory().mkdir(
-            parents=True,
-            exist_ok=True,
-        )
-
         # Error L2 frente al tiempo
 
         fig, ax = plt.subplots()
@@ -342,7 +337,7 @@ def numerical_analysis_cranknicolson(
 
         fig.tight_layout()
         fig.savefig(
-            get_run_directory() / "errorL2_t.pdf",
+            output_file("errorL2_t.pdf"),
             dpi=300,
             bbox_inches="tight",
         )
@@ -369,7 +364,7 @@ def numerical_analysis_cranknicolson(
 
         fig.tight_layout()
         fig.savefig(
-            get_run_directory() / "convergenciaespacial.pdf",
+            output_file("convergenciaespacial.pdf"),
             dpi=300,
             bbox_inches="tight",
         )
@@ -396,7 +391,7 @@ def numerical_analysis_cranknicolson(
 
         fig.tight_layout()
         fig.savefig(
-            get_run_directory() / "convergenciatemporal.pdf",
+            output_file("convergenciatemporal.pdf"),
             dpi=300,
             bbox_inches="tight",
         )

@@ -1,11 +1,10 @@
 from dataclasses import fields
 import gzip
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from output_paths import get_run_directory
+from output_paths import get_run_directory, output_file
 
 
 def print_parameters(
@@ -114,20 +113,16 @@ def _save_kind(filename: str) -> str:
 
     lowered = str(filename).lower()
 
-    if lowered.endswith(".csv.gz"):
-        return "csv.gz"
+    for suffix in sorted(_SAVE_FORMATS, key=len, reverse=True):
+        if lowered.endswith(suffix):
+            return _SAVE_FORMATS[suffix]    # selección de la extensión deseada
 
-    suffix = Path(lowered).suffix
-
-    if suffix not in _SAVE_FORMATS:
-        # lista de valores permitidos:
-        allowed = ", ".join(sorted(_SAVE_FORMATS))
-        raise ValueError(
-            f"formato no soportado para guardar datos: {filename!r}. "
-            f"Usa uno de: {allowed}."
-        )
-
-    return _SAVE_FORMATS[suffix]    # selección de la extensión deseada
+    # lista de valores permitidos:
+    allowed = ", ".join(sorted(_SAVE_FORMATS))
+    raise ValueError(
+        f"formato no soportado para guardar datos: {filename!r}. "
+        f"Usa uno de: {allowed}."
+    )
 
 
 def validate_save_filename(filename: str) -> None:
@@ -162,7 +157,7 @@ def _data_arrays(results: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray] | N
 
 
 def _save_csv(
-    filepath: Path,
+    filepath,
     metadata: dict,
     x: np.ndarray,
     t: np.ndarray,
@@ -202,7 +197,7 @@ def _save_csv(
 
 
 def _save_text(
-    filepath: Path,
+    filepath,
     metadata: dict,
     x: np.ndarray,
     t: np.ndarray,
@@ -233,7 +228,7 @@ def _save_text(
 
 
 def _save_npz(
-    filepath: Path,
+    filepath,
     metadata: dict,
     x: np.ndarray,
     t: np.ndarray,
@@ -254,7 +249,7 @@ def save_results(
     params,
     study: str,
     filename: str,
-) -> Path | None:
+):
     """Guarda x, t y |psi|^2 en el formato indicado por la extensión."""
 
     kind = _save_kind(filename)
@@ -273,12 +268,7 @@ def save_results(
         run_id=run_dir.name,
     )
 
-    filepath = Path(filename)
-
-    if not filepath.is_absolute():
-        filepath = run_dir / filepath
-
-    filepath.parent.mkdir(parents=True, exist_ok=True)
+    filepath = output_file(filename)
 
     # Diferentes casos para guardar a través de las funciones individuales
     if kind == "npz":
@@ -293,22 +283,3 @@ def save_results(
     print(f"\nResultados guardados en {filepath}")
 
     return filepath
-
-
-def save_results_csv(
-    results: dict,
-    params,
-    study: str,
-    filename: str | None = None,
-) -> Path | None:
-    """Compatibilidad: guarda en CSV dentro del directorio de la ejecución."""
-
-    if filename is None:
-        filename = f"results_{get_run_directory().name}.csv"
-
-    return save_results(
-        results=results,
-        params=params,
-        study=study,
-        filename=filename,
-    )

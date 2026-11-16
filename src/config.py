@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass, fields, replace
 from math import ceil
-from pathlib import Path
 
 
 @dataclass
@@ -110,26 +109,26 @@ def _convert_value(value: str, current_value) -> object:
     return value
 
 
-def load_parameters(path: str | Path, base: Parameters | None = None) -> Parameters:
+def load_parameters(path: str, base: Parameters | None = None) -> Parameters:
     """Lee las secciones del archivo y sobreescribe los parámetros indicados."""
 
-    path = Path(path)
+    path = str(path)
 
-    if not path.exists():
-        raise ValueError(f"no existe el archivo de parámetros: {path}")
-
-    if path.suffix.lower() not in _ALLOWED_SUFFIXES:
+    if not path.lower().endswith(tuple(_ALLOWED_SUFFIXES)):
         raise ValueError(
             "el archivo de parámetros debe tener extensión .xyz, .csv o .txt"
         )
 
+    try:
+        with open(path, encoding="utf-8") as handle:
+            lines = handle.read().splitlines()
+    except OSError as error:
+        raise ValueError(f"no se puede leer el archivo de parámetros: {path}") from error
+
     params = base or default_parameters()
     section = None
 
-    for line_number, line in enumerate(
-        path.read_text(encoding="utf-8").splitlines(),
-        1,
-    ):
+    for line_number, line in enumerate(lines, 1):
         line = line.strip()
 
         if not line or line.startswith("#"):
