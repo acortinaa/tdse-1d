@@ -370,7 +370,7 @@ Para cuantificar la precisión del método se define el error en norma \(L_2\) e
 \end{equation}
 evaluado sobre la malla espacial. En el estudio de convergencia espacial se mantiene fijo el paso temporal y se varía el número de puntos espaciales, mientras que en el estudio temporal se mantiene fija la malla espacial y se compara con una solución de referencia calculada con una resolución temporal más fina.
 
-Los resultados se presentan en las Figuras~\ref{fig:conv-espacial} y~\ref{fig:conv-temporal}. En escala logarítmica, el error frente a \(\Delta x\) presenta una pendiente \(p\approx 1.94\), mientras que el error frente a \(\Delta t\) presenta \(p\approx 2.12\). Ambos valores son compatibles con un orden de convergencia próximo a dos. El orden espacial ligeramente inferior a dos se explica por la contribución del error temporal fijo y por la representación de las fronteras; el orden temporal ligeramente superior a dos es consistente con el régimen asintótico y con el uso de una solución de referencia más fina. En definitiva, el análisis actual confirma que el esquema de Crank--Nicolson reproduce correctamente el orden teórico esperado para el problema, pudiendo avanzar hacia implementaciones de potenciales no triviales.
+Los resultados se presentan en las Figuras~\ref{fig:conv-espacial} y~\ref{fig:conv-temporal}. En escala logarítmica, el error frente a \(\Delta x\) presenta una pendiente \(p\approx 1.94\), mientras que el error frente a \(\Delta t\) presenta \(p\approx 2.12\). Ambos valores son compatibles con un orden de convergencia próximo a dos. El orden espacial ligeramente inferior a dos se explica por la contribución del error temporal fijo y por la representación de las fronteras; el orden temporal ligeramente superior a dos es consistente con el régimen asintótico y con el uso de una solución de referencia más fina. Con todo ello, el análisis actual confirma que el esquema de Crank--Nicolson reproduce correctamente el orden teórico esperado para el problema, pudiendo avanzar, a continuación, hacia implementaciones de potenciales no triviales.
 
 \begin{figure}[htbp]
   \centering
@@ -418,29 +418,33 @@ R+T+P\simeq 1,
 \end{equation}
 siempre que el paquete haya abandonado la región de dispersión y no haya alcanzado las fronteras del dominio. La separación entre \(R+T\) y la unidad es precisamente una medida de la probabilidad retenida en el obstáculo.
 
-En la Figura~\ref{fig:barrera-ev-temporal} se muestra la evolución del paquete al interaccionar con una barrera rectangular. La traza incidente se divide en dos contribuciones al alcanzar el potencial: una rama reflejada, que se propaga hacia la izquierda, y una rama transmitida, que continúa hacia la derecha. La presencia simultánea de ambas ramas es el rasgo característico del efecto túnel cuántico. A diferencia del caso clásico, la transmisión no se anula aunque la energía media del paquete sea inferior a la altura de la barrera.
+En la Figura~\ref{fig:barrera-ev-temporal} se muestra la evolución del paquete al interaccionar con una barrera rectangular de $V_0 = 2.0$, de modo que se observe claramente el fenómeno de reflexión. El resto de parámetros con respecto al caso base de \texttt{barrier} se mantuvieron constantes. De este modo, la traza incidente se divide en dos contribuciones al alcanzar el potencial: una rama reflejada, que se propaga hacia la izquierda, y una rama transmitida, que continúa hacia la derecha. La presencia simultánea de ambas ramas es el rasgo característico del efecto túnel cuántico. A diferencia del caso clásico, la transmisión no se anula aunque la energía media del paquete sea inferior a la altura de la barrera.
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\linewidth]{../figures/barrera_de_potencial_ev_temporal.pdf}
-  \caption{Evolución temporal de la densidad de probabilidad para una barrera rectangular única. La región central corresponde al potencial; la traza incidente se divide en una rama reflejada y otra transmitida.}
+  \includegraphics[width=\linewidth]{/home/alvaro/SharedFiles/master_supercomputacion/herramientas_cientificas/trabajo_final/figures/25112026_10:40_206419_barrier/barrera_de_potencial_ev_temporal.pdf}
+  \caption{Evolución temporal de la densidad de probabilidad para una barrera rectangular única. La región central corresponde al potencial; la traza incidente se divide en una rama reflejada y otra transmitida. Aquí, para forzar una reflexión clara se ha cambiado $V_0 = 1.0 \rightarrow 2.0$. El resto de parámetros para el caso base de \texttt{barrier} se mantuvieron constantes.}
   \label{fig:barrera-ev-temporal}
 \end{figure}
 
-La evolución de \(R(t)\) y \(T(t)\) se representa en la Figura~\ref{fig:barrera-rt}. Antes de que el paquete alcance la barrera, \(R\) y \(T\) son prácticamente nulas. Durante la interacción, \(R+T\) es inferior a la unidad porque una parte de la probabilidad permanece dentro de la región del potencial. Una vez que el paquete se aleja, ambas curvas se estabilizan y el balance \(R+T+P\simeq 1\) se recupera. En la ejecución del lote comparativo con \(V_0=1\) y una anchura \(a=x_2-x_1=2\), se obtiene \(R\approx 0.248\), \(T\approx 0.750\) y \(P\approx 8\times 10^{-4}\), de modo que \(R+T+P\approx 0.999\).
+La evolución de \(R(t)\) y \(T(t)\) se representa en la Figura~\ref{fig:barrera-rt}. Inicialmente, cuando el paquete todavía no ha alcanzado la barrera, prácticamente toda la probabilidad se encuentra a su izquierda, por lo que \(R\approx 1\) y \(T\approx 0\). Durante la interacción, parte de la probabilidad se transmite al otro lado del potencial, provocando una disminución de \(R(t)\) y un aumento de \(T(t)\). En este intervalo, \(R+T\) puede ser inferior a la unidad, ya que una parte de la probabilidad permanece dentro de la región de la barrera. Finalmente, cuando el paquete se aleja del potencial, ambas magnitudes se estabilizan y el balance \(R+T+P\simeq 1\) se recupera.
+
+Para la simulación considerada, con una altura \(V_0=2.0\) y una anchura \(a=x_2-x_1=1\), se obtienen los valores finales \(R\approx 0.510\), \(T\approx 0.490\) y \(P\approx 3.8\times10^{-5}\). La suma de estas contribuciones es \(R+T+P\approx 0.999992\), lo que confirma la conservación de la probabilidad durante la evolución numérica. Se observa, por tanto, una reflexión ligeramente superior a la transmisión, aunque ambas contribuciones son comparables.
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.72\linewidth]{../figures/20261101_172604_61272_barrera_1paquete/reflection_transmission.pdf}
+  \includegraphics[width=0.72\linewidth]{/home/alvaro/SharedFiles/master_supercomputacion/herramientas_cientificas/trabajo_final/figures/25112026_10:40_206419_barrier/reflection_transmission.pdf}
   \caption{Reflexión y transmisión acumuladas en función del tiempo para una barrera rectangular con \(V_0=1\) y \(a=x_2-x_1=2\). La curva \(R(t)+T(t)\) se aproxima a la unidad cuando el paquete abandona la región del potencial.}
   \label{fig:barrera-rt}
 \end{figure}
 
-El potencial de Dirac se introduce como un caso límite de barrera de anchura muy pequeña. Sobre la malla, se aproxima por un valor \(V_0\) en el punto más próximo a la posición especificada del potencial, de modo que su anchura efectiva es del orden de \(\Delta x\). Esta regularización implica que el resultado numérico depende de la resolución espacial, pero permite estudiar cualitativamente el efecto de una discontinuidad puntual. En la Figura~\ref{fig:dirac-ev-temporal} se observa que el potencial de Dirac también produce una división del paquete en una componente reflejada y otra transmitida, sin que exista una región espacial extendida donde la energía sea inferior al potencial. Para \(V_0=1\) se obtiene \(R\approx 0.098\) y \(T\approx 0.900\), lo que confirma que la reflexión es un efecto puramente cuántico asociado a la discontinuidad del potencial.
+El potencial de Dirac se introduce como una interacción puntual de la forma \(V(x)=V_0\delta(x-x_0)\). Sobre la malla espacial, se aproxima concentrando su contribución en el nodo más próximo a \(x_0\), al que se asigna un valor \(V_0/\Delta x\). De este modo, se conserva la integral espacial del potencial al variar la resolución de la malla, aunque se introduce una aproximación numérica cuya precisión depende de la discretización espacial.
+
+En la Figura~\ref{fig:dirac-ev-temporal} se observa que esta interacción produce una división del paquete de ondas en dos componentes, una reflejada y otra transmitida. A diferencia de una barrera rectangular, no existe una región espacial de anchura finita en la que el potencial mantenga un valor constante. Para una intensidad \(V_0=2.0\), se obtienen unas probabilidades finales de reflexión y transmisión de \(R\approx 0.515\) y \(T\approx 0.485\), respectivamente. La suma de ambas contribuciones es \(R+T\approx 0.999997\), lo que confirma la conservación de la probabilidad. Se observa, por tanto, una reflexión ligeramente superior a la transmisión, aunque ambas contribuciones son comparables.
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\linewidth]{../figures/20261101_172604_61272_dirac_1paquete/potencial_de_dirac_ev_temporal.pdf}
+  \includegraphics[width=\linewidth]{/home/alvaro/SharedFiles/master_supercomputacion/herramientas_cientificas/trabajo_final/figures/25112026_11:00_708542_dirac/potencial_de_dirac_ev_temporal.pdf}
   \caption{Evolución temporal de la densidad de probabilidad para un potencial de Dirac aproximado sobre la malla. La discontinuidad puntual genera reflexión y transmisión sin una región prohibida de anchura finita.}
   \label{fig:dirac-ev-temporal}
 \end{figure}

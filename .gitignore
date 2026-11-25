@@ -1,7 +1,16 @@
+/figures
+/apuntes
 /src/__pycache__
+/src/.ruff_cache
+
 *.pdf
 *.pyc
 *.png
 *.csv
 *.gif
 *.log
+
+/mem_tex/*
+!/mem_tex/main.tex
+!/mem_tex/bibliografia.bib
+!/mem_tex/template.cls
