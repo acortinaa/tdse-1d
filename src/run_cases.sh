@@ -8,13 +8,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-if [[ -n "${PYTHON:-}" ]]; then
-  PYTHON_BIN="$PYTHON"
-elif command -v python >/dev/null 2>&1; then
-  PYTHON_BIN="python"
-else
-  PYTHON_BIN="python3"
-fi
+$PYTHON_BIN="python3"
 
 BATCH_ID="$(date +%Y%m%d_%H%M%S)_$$"
 

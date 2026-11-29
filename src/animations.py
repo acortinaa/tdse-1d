@@ -13,24 +13,11 @@ def animate_time_evolution(
     fps: int = 12,
     dpi: int = 300,
 ) -> None:
-    """Genera un GIF de la evolución temporal de una simulación.
+    """Genera un GIF con la evolución temporal de la simulación.
 
-    Parameters
-    ----------
-    results : dict
-        Diccionario devuelto por run_barrier_study() o
-        run_barrier_lattice_study().
-    case_name : str
-        Identificador del caso: "barrier" o "lattice".
-    output_path : str | None
-        Ruta de salida. Se usa extensión .gif.
-    max_frames : int
-        Número máximo de fotogramas. Menos fotogramas generan más rápido.
-    fps : int
-        Fotogramas por segundo del GIF.
-    dpi : int
-        Resolución de renderizado. Con figsize=(10, 6), dpi=100 genera
-        una imagen de aproximadamente 1000 x 600 píxeles.
+    Si no se indica output_path, el GIF se guarda en el directorio de la
+    ejecución con un nombre según case_name. Si la ruta no acaba en .gif,
+    se añade la extensión automáticamente.
     """
     # Nombre del archivo según el tipo de estudio
     filenames = {

@@ -9,7 +9,12 @@ _RUN_DIR: Path | None = None
 
 
 def _sanitize_name(name: str) -> str:
-    """Sustituye caracteres no admitidos por guiones bajos."""
+    """Devuelve un nombre válido para usarlo como carpeta.
+
+    Sustituye cada grupo de caracteres no alfanuméricos ASCII (salvo _, . y -)
+    por un guion bajo y elimina los guiones y puntos de los extremos.
+    Si no queda ningún carácter, lanza ValueError.
+    """
 
     clean = []
     previous_invalid = False
@@ -34,14 +39,11 @@ def init_run_directory(
     study: str,
     run_id: str | None = None,
 ) -> Path:
-    """
-    Inicializa el directorio de salida de una ejecución.
+    """Crea y activa la carpeta de salida de la ejecución actual.
 
-    Sin run_id:
-        DDMMYYYY_HH:MM_microsegundos_estudio
-
-    Con run_id:
-        Utiliza el identificador saneado como nombre de carpeta.
+    Si no se da run_id, el nombre se forma con la fecha, la hora y el estudio.
+    Si se da, se sanea y se usa directamente como nombre de carpeta.
+    Devuelve la ruta creada; falla si la carpeta ya existe.
     """
     global _RUN_DIR
 
@@ -61,7 +63,10 @@ def init_run_directory(
 
 
 def get_run_directory() -> Path:
-    """Devuelve el directorio de salida de la ejecución actual."""
+    """Devuelve la carpeta de salida de la ejecución activa.
+
+    Lanza RuntimeError si aún no se ha llamado a init_run_directory().
+    """
     if _RUN_DIR is None:
         raise RuntimeError(
             "No se ha inicializado el directorio de ejecución. "
@@ -72,7 +77,11 @@ def get_run_directory() -> Path:
 
 
 def output_file(filename: str | Path) -> Path:
-    """Resuelve un nombre de archivo dentro del directorio de la ejecución."""
+    """Devuelve la ruta final de un archivo de salida.
+
+    Si filename es relativo, se coloca en la carpeta de la ejecución activa.
+    Si es absoluto, se respeta. Crea la carpeta contenedora si no existe.
+    """
 
     path = Path(filename)
 

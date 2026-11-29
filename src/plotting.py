@@ -46,6 +46,7 @@ def _save_figure(
     filename: str,
     dpi: int = 300,
 ) -> None:
+    """Guarda la figura en filename dentro del directorio de la ejecución."""
 
     filepath = output_file(filename)
 

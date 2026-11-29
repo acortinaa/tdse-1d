@@ -50,7 +50,10 @@ def _flatten_parameters(
     study: str,
     run_id: str,
 ) -> dict:
-    """Devuelve los parámetros de una ejecución en columnas planas."""
+    """Devuelve los parámetros de la ejecución como columnas planas.
+
+    El diccionario resultante se guarda como metadatos junto a los datos.
+    """
 
     grid = params.grid
     wave_packet = params.wave_packet
@@ -109,7 +112,11 @@ _SAVE_FORMATS = {
 
 
 def _save_kind(filename: str) -> str:
-    """Devuelve el formato de guardado a partir de la extensión."""
+    """Devuelve el formato de guardado según la extensión de filename.
+
+    Los formatos posibles son 'csv', 'csv.gz', 'npz' y 'text'.
+    Si la extensión no es compatible, lanza ValueError.
+    """
 
     lowered = str(filename).lower()
 
@@ -126,13 +133,19 @@ def _save_kind(filename: str) -> str:
 
 
 def validate_save_filename(filename: str) -> None:
-    """Comprueba que la extensión del archivo de datos es válida."""
+    """Comprueba que filename tiene una extensión de guardado admitida.
+
+    Solo valida el nombre: no crea ni escribe ningún archivo.
+    """
 
     _save_kind(filename)
 
 
 def _data_arrays(results: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
-    """Extrae y valida x, t y probability del diccionario de resultados."""
+    """Devuelve los arrays x, t y probability de results.
+
+    Si falta alguna de esas claves, avisa por pantalla y devuelve None.
+    """
 
     required = ("x", "t", "probability")
 
@@ -164,7 +177,12 @@ def _save_csv(
     probability: np.ndarray,
     compressed: bool,
 ) -> None:
-    """Guarda el CSV por bloques para mantener un uso de memoria acotado."""
+    """Escribe los datos y los metadatos en filename como CSV.
+
+    Si compressed es True, el CSV se comprime con gzip. La escritura se hace
+    por bloques para mantener un uso de memoria acotado, a través de la variable
+    rows_per_chunk.
+    """
 
     rows_per_chunk = max(1, 250000 // len(x))
 
@@ -203,7 +221,7 @@ def _save_text(
     t: np.ndarray,
     probability: np.ndarray,
 ) -> None:
-    """Guarda una tabla de texto con x, t y |psi|^2."""
+    """Escribe en filename una tabla de texto con metadatos, t, x y |psi|^2."""
 
     rows_per_chunk = max(1, 250_000 // len(x))
 
@@ -234,7 +252,7 @@ def _save_npz(
     t: np.ndarray,
     probability: np.ndarray,
 ) -> None:
-    """Guarda los datos y los metadatos en un NPZ comprimido."""
+    """Guarda en filename un NPZ comprimido con metadatos, x, t y |psi|^2."""
 
     data_npz = dict(metadata)
     data_npz["x"] = x
@@ -250,7 +268,11 @@ def save_results(
     study: str,
     filename: str,
 ):
-    """Guarda x, t y |psi|^2 en el formato indicado por la extensión."""
+    """Guarda x, t y |psi|^2 en filename, dentro del directorio de la ejecución.
+
+    La extensión de filename decide el formato. Devuelve la ruta escrita, o
+    None si el estudio no devolvió los datos necesarios.
+    """
 
     kind = _save_kind(filename)
 

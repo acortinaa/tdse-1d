@@ -110,7 +110,12 @@ def _convert_value(value: str, current_value) -> object:
 
 
 def load_parameters(path: str, base: Parameters | None = None) -> Parameters:
-    """Lee las secciones del archivo y sobreescribe los parámetros indicados."""
+    """Lee un archivo .xyz, .csv o .txt y aplica los parámetros indicados.
+
+    Empieza desde base (o desde los valores por defecto) y devuelve una nueva
+    configuración. Los errores de lectura o de formato se convierten en
+    ValueError con el nombre del archivo y la línea afectada.
+    """
 
     path = str(path)
 

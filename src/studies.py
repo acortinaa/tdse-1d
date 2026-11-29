@@ -645,6 +645,15 @@ def run_dirac_study(
         probability=probability,
     )
 
+    R_t, T_t = reflection_transmission_over_time(
+        x,
+        t,
+        psi,
+        x0,
+        x0,
+        probability=probability,
+    )
+
     print(f"Normalización final: {norm[-1]:.6f}")
     print(f"R = {R:.6f}")
     print(f"T = {T:.6f}")
@@ -660,6 +669,12 @@ def run_dirac_study(
         study_case="dirac",
     )
 
+    plot_reflection_transmission(
+        t,
+        R_t,
+        T_t,
+    )
+
     return {
         "x": x,
         "t": t,
@@ -669,6 +684,8 @@ def run_dirac_study(
         "normalization": norm,
         "R": R,
         "T": T,
+        "R_t": R_t,
+        "T_t": T_t,
         "x0": x0,
         "V0": params.barrier.V0,
     }

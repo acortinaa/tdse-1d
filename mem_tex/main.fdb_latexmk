@@ -1,14 +1,14 @@
 # Fdb version 4
-["biber main"] 1793966956.19424 "main.bcf" "main.bbl" "main" 1795601107.77483 0
-  "main.bcf" 1795601107.63253 108150 802f4062e64e063cc591341c9b19328a "pdflatex"
+["biber main"] 1793966956.19424 "main.bcf" "main.bbl" "main" 1795602500.8364 0
+  "main.bcf" 1795602500.69438 108150 802f4062e64e063cc591341c9b19328a "pdflatex"
   (generated)
   "main.bbl"
   "main.blg"
   (rewritten before read)
-["pdflatex"] 1795601106.12633 "main.tex" "main.pdf" "main" 1795601107.77515 0
+["pdflatex"] 1795602499.15159 "main.tex" "main.pdf" "main" 1795602500.83676 0
   "../figures/barrido_altura_barrera.pdf" 1792233086.69033 171691 27e3e76f7ec511cf3681b291dfa8c953 ""
   "../figures/barrido_anchura_barrera.pdf" 1792233996.07854 202039 c744569f23a05a01b27a3f3c7f1bc999 ""
-  "../figures/comparacion_lote.pdf" 1793704203.82511 1546562 43c3b06f79feef27456b47031162fa0f ""
+  "../figures/comparacion_lote.pdf" 1795602498.40631 1331783 c7c2001fd226dbc300538bb99046e205 ""
   "../figures/comparativesigmavalues.pdf" 1792230621.78855 177088 c267b70fdb47d97f7d1c234fadc7c2c4 ""
   "../figures/convergenciaespacial.pdf" 1792230636.69691 195578 259e3e80e1484553126d4b5817ab4b6a ""
   "../figures/convergenciatemporal.pdf" 1792230637.01491 195707 267461468700140658d086b2a3fbcba8 ""
@@ -315,12 +315,12 @@
   "/usr/share/texmf-dist/web2c/texmf.cnf" 1775415801 43569 fd570f2fa160877d211e859f687312ba ""
   "/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map" 1792668412 5381232 ac2fa53a8f814d112ea18529d34941ef ""
   "/var/lib/texmf/web2c/pdftex/pdflatex.fmt" 1792668404 2349412 689f04db720f70d4b32b166af8e20f96 ""
-  "main.aux" 1795601107.62846 14183 3f3f36b49760b53302ad15b4bf338080 "pdflatex"
+  "main.aux" 1795602500.69004 14183 3f3f36b49760b53302ad15b4bf338080 "pdflatex"
   "main.bbl" 1794764314.67576 466 76d65a242ec496c9b4361af646ff12cb "biber main"
-  "main.out" 1795601107.63153 3606 faf34a9a5b68e60a236affd843cb3f95 "pdflatex"
-  "main.run.xml" 1795601107.63435 2307 531e499b1a7f4d649f9e350d9af93e36 "pdflatex"
+  "main.out" 1795602500.69338 3606 faf34a9a5b68e60a236affd843cb3f95 "pdflatex"
+  "main.run.xml" 1795602500.69654 2307 531e499b1a7f4d649f9e350d9af93e36 "pdflatex"
   "main.tex" 1795601105.47447 36388 d32fa72b19b62e7cca2964228c5ff73f ""
-  "main.toc" 1795601107.63435 1593 2bfc029f44380f90709bc61e04eaf644 "pdflatex"
+  "main.toc" 1795602500.69654 1593 2bfc029f44380f90709bc61e04eaf644 "pdflatex"
   "template.cls" 1794764314.69176 2661 186b0300105d005133d8fd3d89f1e443 ""
   (generated)
   "main.aux"
