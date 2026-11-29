@@ -1,5 +1,6 @@
 from datetime import datetime
 from pathlib import Path
+import re
 
 # Directorio raíz de todas las figuras
 BASE_FIGURES_DIR = Path(__file__).resolve().parent.parent / "figures"
@@ -12,26 +13,14 @@ def _sanitize_name(name: str) -> str:
     """Devuelve un nombre válido para usarlo como carpeta.
 
     Sustituye cada grupo de caracteres no alfanuméricos ASCII (salvo _, . y -)
-    por un guion bajo y elimina los guiones y puntos de los extremos.
+    por un guion bajo y elimina los guiones y puntos de los extremos, todo ello a
+    través de una expresión regular (RegEx).
     Si no queda ningún carácter, lanza ValueError.
     """
 
-    clean = []
-    previous_invalid = False
-
-    for char in name:
-        if char.isascii() and (char.isalnum() or char in "_.-"):
-            clean.append(char)
-            previous_invalid = False
-        elif not previous_invalid:
-            clean.append("_")
-            previous_invalid = True
-
-    name = "".join(clean).strip("._-")
-
+    name = re.sub(r"[^A-Za-z0-9_.-]+", "_", name).strip("._-")
     if not name:
         raise ValueError("El nombre del directorio no es válido.")
-
     return name
 
 

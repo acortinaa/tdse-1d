@@ -31,26 +31,14 @@ def wave_packet_superposition(
 
     def _sum(time: float) -> np.ndarray:
         psi = np.zeros_like(x, dtype=complex)
-
         for index, x0 in enumerate(x0_positions):
             k0_i = k0 if index % 2 == 0 else -k0
-
-            psi += wave_packet(
-                x,
-                time,
-                x0=x0,
-                k0=k0_i,
-                sigma=sigma,
-            ) * np.exp(-1j * k0_i * x0)
-
+            psi += wave_packet(x, time, x0=x0, k0=k0_i, sigma=sigma) * np.exp(
+                -1j * k0_i * x0
+            )
         return psi
 
-    norm0 = np.trapezoid(
-        np.abs(_sum(0.0)) ** 2,
-        x,
-    )
-
+    norm0 = np.trapezoid(np.abs(_sum(0.0)) ** 2, x)
     if not np.isfinite(norm0) or norm0 <= 0:
         raise ValueError("La norma inicial debe ser positiva y finita.")
-
     return _sum(t) / np.sqrt(norm0)
