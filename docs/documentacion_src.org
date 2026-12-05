@@ -287,7 +287,7 @@ composición y es el único que coordina cálculo, análisis y figuras.
 8. =analysis.py= calcula densidades, normalización, momentos y coeficientes.
 9. =numerical_analysis.py= evalúa error y convergencia cuando procede.
 10. =plotting.py= genera las figuras; =animations.py= genera el GIF si se solicita.
-11. Los artefactos quedan en =figures/<run_id>/=.
+11. Los artefactos quedan en =results/<run_id>/=.
 
 * Ejecución y flujo de trabajo
 
@@ -555,7 +555,7 @@ defecto se generan =barrera_animacion.gif= y =red_barreras_animacion.gif=.
 
 Mantiene un estado global con el directorio de la ejecución actual:
 
-- =BASE_FIGURES_DIR= apunta a =<proyecto>/figures=.
+- =BASE_RESULTS_DIR= apunta a =<proyecto>/results=.
 - =init_run_directory(study, run_id)= crea el directorio y lo registra.
 - =get_run_directory()= devuelve el directorio activo o lanza un error si no
   se ha inicializado.
@@ -775,10 +775,10 @@ contorno. Un descenso sistemático de \(N(t)\) o un crecimiento anómalo de
 
 * Artefactos generados
 
-Cada ejecución crea un directorio en =figures/=:
+Cada ejecución crea un directorio en =results/=:
 
 #+begin_example
-figures/
+results/
 `-- <run_id>/
     |-- particula_libre_ev_temporal.pdf
     |-- comparativesigmavalues.pdf
@@ -822,23 +822,23 @@ la correspondencia.
 
 #+CAPTION: Evolución temporal de la densidad de probabilidad para la partícula libre.
 #+NAME: fig:free
-[[file:../figures/particula_libre_ev_temporal.pdf]]
+[[file:../results/particula_libre_ev_temporal.pdf]]
 
 #+CAPTION: Convergencia espacial del error \(L_2\).
 #+NAME: fig:conv-espacial
-[[file:../figures/convergenciaespacial.pdf]]
+[[file:../results/convergenciaespacial.pdf]]
 
 #+CAPTION: Convergencia temporal del error \(L_2\).
 #+NAME: fig:conv-temporal
-[[file:../figures/convergenciatemporal.pdf]]
+[[file:../results/convergenciatemporal.pdf]]
 
 #+CAPTION: Reflexión y transmisión en una barrera rectangular.
 #+NAME: fig:reflection
-[[file:../figures/reflection_transmission.pdf]]
+[[file:../results/reflection_transmission.pdf]]
 
 #+CAPTION: Evolución del paquete a través de una red de barreras.
 #+NAME: fig:lattice
-[[file:../figures/red_de_barreras_ev_temporal.pdf]]
+[[file:../results/red_de_barreras_ev_temporal.pdf]]
 
 * Dependencias, entorno y reproducibilidad
 
@@ -878,10 +878,10 @@ La siguiente lista recoge los puntos detectados en la revisión del código. Se
 incluyen para facilitar el mantenimiento y no afectan a la validez conceptual
 del método.
 
-- *Alta. =PATH_FIGURES= sin definir en =numerical_analysis.py=.* El estudio
+- *Alta. =PATH_RESULTS= sin definir en =numerical_analysis.py=.* El estudio
   =free= falla al llegar a la figura del error. Acción: sustituir por
   =get_run_directory()=.
-- *Alta. =PATH_FIGURES= sin definir en varias funciones de =plotting.py=.*
+- *Alta. =PATH_RESULTS= sin definir en varias funciones de =plotting.py=.*
   Fallan =plot_comparative_sigma_values= y los barridos. Acción: migrar todas
   las funciones a =_save_figure=.
 - *Alta. =--animate= se valida después de ejecutar el estudio.* Un uso
@@ -912,7 +912,7 @@ del método.
 
 Con las dependencias instaladas, los flujos de =barrier= y =lattice= están
 completos de extremo a extremo. Los flujos de =free=, =barrier_height_sweep= y
-=barrier_width_sweep= requieren resolver las referencias a =PATH_FIGURES=
+=barrier_width_sweep= requieren resolver las referencias a =PATH_RESULTS=
 indicadas arriba antes de poder generar sus figuras sin error.
 
 * Exportación del documento

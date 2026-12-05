@@ -332,7 +332,7 @@ que en las unidades empleadas coincide con el número de onda central. La ausenc
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\linewidth]{../figures/particula_libre_ev_temporal.pdf}
+  \includegraphics[width=\linewidth]{../results/particula_libre_ev_temporal.pdf}
   \caption{Evolución temporal de la densidad de probabilidad para la partícula libre. La traza diagonal indica propagación con velocidad de grupo \(v_g=k_0\); no aparecen ramas reflejadas en las fronteras del dominio.}
   \label{fig:particula-libre-ev-temporal}
 \end{figure}
@@ -349,7 +349,7 @@ cuya pendiente depende inversamente de la anchura inicial del paquete. Este últ
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.72\linewidth]{../figures/comparativesigmavalues.pdf}
+  \includegraphics[width=0.72\linewidth]{../results/comparativesigmavalues.pdf}
   \caption{Anchura numérica del paquete \(\sigma_x(t)\) frente a la solución analítica \eqref{eq:wavepacket-width}. La coincidencia se mantiene durante toda la evolución representada.}
   \label{fig:particula-libre-width}
 \end{figure}
@@ -374,14 +374,14 @@ Los resultados se presentan en las Figuras~\ref{fig:conv-espacial} y~\ref{fig:co
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.72\linewidth]{../figures/convergenciaespacial.pdf}
+  \includegraphics[width=0.72\linewidth]{../results/convergenciaespacial.pdf}
   \caption{Convergencia espacial del error \(L_2\). La pendiente estimada en escala logarítmica es \(p\approx 1.94\), próxima al orden dos esperado para diferencias finitas centradas.}
   \label{fig:conv-espacial}
 \end{figure}
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.72\linewidth]{../figures/convergenciatemporal.pdf}
+  \includegraphics[width=0.72\linewidth]{../results/convergenciatemporal.pdf}
   \caption{Convergencia temporal del error \(L_2\). La pendiente estimada es \(p\approx 2.12\), compatible con el orden dos del esquema de Crank--Nicolson.}
   \label{fig:conv-temporal}
 \end{figure}
@@ -422,7 +422,7 @@ En la Figura~\ref{fig:barrera-ev-temporal} se muestra la evolución del paquete 
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\linewidth]{/home/alvaro/SharedFiles/master_supercomputacion/herramientas_cientificas/trabajo_final/figures/25112026_10:40_206419_barrier/barrera_de_potencial_ev_temporal.pdf}
+  \includegraphics[width=\linewidth]{/home/alvaro/SharedFiles/master_supercomputacion/herramientas_cientificas/trabajo_final/results/25112026_10:40_206419_barrier/barrera_de_potencial_ev_temporal.pdf}
   \caption{Evolución temporal de la densidad de probabilidad para una barrera rectangular única. La región central corresponde al potencial; la traza incidente se divide en una rama reflejada y otra transmitida. Aquí, para forzar una reflexión clara se ha cambiado $V_0 = 1.0 \rightarrow 2.0$. El resto de parámetros para el caso base de \texttt{barrier} se mantuvieron constantes.}
   \label{fig:barrera-ev-temporal}
 \end{figure}
@@ -433,7 +433,7 @@ Para la simulación considerada, con una altura \(V_0=2.0\) y una anchura \(a=x_
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.72\linewidth]{/home/alvaro/SharedFiles/master_supercomputacion/herramientas_cientificas/trabajo_final/figures/25112026_10:40_206419_barrier/reflection_transmission.pdf}
+  \includegraphics[width=0.72\linewidth]{/home/alvaro/SharedFiles/master_supercomputacion/herramientas_cientificas/trabajo_final/results/25112026_10:40_206419_barrier/reflection_transmission.pdf}
   \caption{Reflexión y transmisión acumuladas en función del tiempo para una barrera rectangular con \(V_0=1\) y \(a=x_2-x_1=2\). La curva \(R(t)+T(t)\) se aproxima a la unidad cuando el paquete abandona la región del potencial.}
   \label{fig:barrera-rt}
 \end{figure}
@@ -444,7 +444,7 @@ En la Figura~\ref{fig:dirac-ev-temporal} se observa que esta interacción produc
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\linewidth]{/home/alvaro/SharedFiles/master_supercomputacion/herramientas_cientificas/trabajo_final/figures/25112026_11:00_708542_dirac/potencial_de_dirac_ev_temporal.pdf}
+  \includegraphics[width=\linewidth]{/home/alvaro/SharedFiles/master_supercomputacion/herramientas_cientificas/trabajo_final/results/25112026_11:00_708542_dirac/potencial_de_dirac_ev_temporal.pdf}
   \caption{Evolución temporal de la densidad de probabilidad para un potencial de Dirac aproximado sobre la malla. La discontinuidad puntual genera reflexión y transmisión sin una región prohibida de anchura finita.}
   \label{fig:dirac-ev-temporal}
 \end{figure}
@@ -458,7 +458,7 @@ La Figura~\ref{fig:barrido-altura} muestra la reflexión y la transmisión frent
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\linewidth]{../figures/barrido_altura_barrera.pdf}
+  \includegraphics[width=\linewidth]{../results/barrido_altura_barrera.pdf}
   \caption{Reflexión y transmisión frente a la altura de la barrera \(V_0\) (izquierda) y balance de probabilidad \(R+T\) (derecha). La línea vertical señala la energía media inicial \(E_0\).}
   \label{fig:barrido-altura}
 \end{figure}
@@ -467,7 +467,7 @@ La Figura~\ref{fig:barrido-anchura} presenta el barrido de anchura para una altu
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\linewidth]{../figures/barrido_anchura_barrera.pdf}
+  \includegraphics[width=\linewidth]{../results/barrido_anchura_barrera.pdf}
   \caption{Reflexión y transmisión frente a la anchura de la barrera \(a=x_2-x_1\) (izquierda) y balance de probabilidad \(R+T\) (derecha) para \(V_0=1\).}
   \label{fig:barrido-anchura}
 \end{figure}
@@ -481,7 +481,7 @@ En la Figura~\ref{fig:red-barreras} se observa que el paquete sufre reflexiones 
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\linewidth]{../figures/red_de_barreras_ev_temporal.pdf}
+  \includegraphics[width=\linewidth]{../results/red_de_barreras_ev_temporal.pdf}
   \caption{Evolución temporal de la densidad de probabilidad en una red de barreras equiespaciadas. Las bandas verticales indican las posiciones de los obstáculos; se aprecian reflexiones parciales sucesivas y confinamiento transitorio entre barreras.}
   \label{fig:red-barreras}
 \end{figure}
@@ -490,7 +490,7 @@ La Figura~\ref{fig:red-reflexion-transmision} muestra la evolución de \(R(t)\),
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.72\linewidth]{../figures/reflection_transmission.pdf}
+  \includegraphics[width=0.72\linewidth]{../results/reflection_transmission.pdf}
   \caption{Reflexión y transmisión acumuladas en función del tiempo para una red de barreras. Las oscilaciones reflejan la llegada sucesiva del paquete a los distintos obstáculos.}
   \label{fig:red-reflexion-transmision}
 \end{figure}
@@ -518,7 +518,7 @@ La Figura~\ref{fig:comparacion-lote} reúne los mapas espacio--temporales de las
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\linewidth]{../figures/comparacion_lote.pdf}
+  \includegraphics[width=\linewidth]{../results/comparacion_lote.pdf}
   \caption{Comparación conjunta de las configuraciones analizadas: barrera única, barrera alta, potencial de Dirac y redes de tres y cinco barreras, con uno y dos paquetes iniciales. Cada panel muestra la densidad de probabilidad en el plano \(x\)--\(t\).}
   \label{fig:comparacion-lote}
 \end{figure}

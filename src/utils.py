@@ -2,82 +2,76 @@ from dataclasses import fields
 import gzip
 
 import numpy as np
-import pandas as pd
 
 from output_paths import get_run_directory, output_file
 
 
-def print_parameters(
-    params,
-    study_name: str,
-) -> None:
+def print_parameters(params, study_name: str) -> None:
+    """
+    Imprime los resultados en forma de tabla, agrupados
+    visualmente bajo el nombre del estudio.
 
-    data = []
+    Parameters
+    ----------
+    params : dataclass
+        Objeto contenedor de las distintas categorías de parámetros.
+    study_name : str
+        Nombre del estudio que se muestra como encabezado.
 
+    Returns
+    -------
+    None
+    """
+    # Recopilamos los parámetros de todas las categorías.
+    rows = []
     for category in fields(params):
-        category_name = category.name
-        category_params = getattr(params, category_name)
-
+        category_params = getattr(params, category.name)
         for parameter in fields(category_params):
-            parameter_name = parameter.name
-            value = getattr(
-                category_params,
-                parameter_name,
-            )
+            rows.append((category.name, parameter.name, getattr(category_params, parameter.name)))
 
-            data.append(
-                (
-                    category_name,
-                    parameter_name,
-                    value,
-                )
-            )
-
-    df = pd.DataFrame(
-        data,
-        columns=["Categoría", "Parámetro", "Valor"],
-    )
-
+    # Imprimimos la configuración en formato tabular.
     print(f"\n{'=' * 50}")
     print(study_name)
     print(f"{'=' * 50}")
-    print(df.to_string(index=False))
+    print(f"{'Categoría':<15} {'Parámetro':<20} Valor")
+    print("-" * 50)
+    for category, name, value in rows:
+        print(f"{category:<15} {name:<20} {value}")
     print(f"{'=' * 50}\n")
 
 
-def _flatten_parameters(
-    params,
-    study: str,
-    run_id: str,
-) -> dict:
-    """Devuelve los parámetros de la ejecución como columnas planas.
+_SAVE_FORMATS = {
+    ".csv.gz": "csv.gz",
+    ".csv": "csv",
+    ".npz": "npz",
+    ".txt": "text",
+    ".dat": "text",
+    ".xyz": "text",
+}
 
-    El diccionario resultante se guarda como metadatos junto a los datos.
+
+def validate_save_filename(filename: str) -> None:
+    """Comprueba que filename tiene una extensión de guardado admitida."""
+    name = str(filename).lower()
+    if not any(name.endswith(suffix) for suffix in _SAVE_FORMATS):
+        allowed = ", ".join(_SAVE_FORMATS)
+        raise ValueError(f"Formato no soportado: {filename!r}. Usa uno de: {allowed}.")
+
+
+def _metadata(params, study: str) -> dict:
     """
-
+    Función auxiliar que desempaqueta los distintos campos de los parámetros
+    de argumento y los devuelve en un diccionario tras un tratamiento previo.
+    """
     grid = params.grid
-    wave_packet = params.wave_packet
+    wave = params.wave_packet
     barrier = params.barrier
     lattice = params.lattice
-
-    potential_types = {
-        "free": "none",
-        "barrier": "rectangular",
-        "lattice": "lattice",
-        "dirac": "dirac",
-    }
-
-    if study == "lattice":
-        potential_count = lattice.n_obstacles
-    elif study in {"barrier", "dirac"}:
-        potential_count = 1
-    else:
-        potential_count = 0
-
-    positions = wave_packet.x0_positions or (wave_packet.x0,)
-
+    positions = wave.x0_positions or (wave.x0,)
+    potential_types = {"free": "none", "barrier": "rectangular", "lattice": "lattice", "dirac": "dirac"}
+    potential_count = lattice.n_obstacles if study == "lattice" else (1 if study in {"barrier", "dirac"} else 0)
     return {
-        "run_id": run_id,
+        "run_id": get_run_directory().name,
         "study": study,
         "potential_type": potential_types.get(study, study),
         "potential_count": potential_count,
@@ -88,10 +82,10 @@ def _flatten_parameters(
         "grid_nt": grid.nt,
         "grid_dx": (grid.xmax - grid.xmin) / (grid.nx - 1),
         "grid_dt": grid.tf / (grid.nt - 1),
-        "wave_n_packets": wave_packet.n_packets,
-        "wave_x0_positions": " ".join(f"{position:g}" for position in positions),
-        "wave_k0": wave_packet.k0,
-        "wave_sigma": wave_packet.sigma,
+        "wave_n_packets": wave.n_packets,
+        "wave_x0_positions": " ".join(f"{p:g}" for p in positions),
+        "wave_k0": wave.k0,
+        "wave_sigma": wave.sigma,
         "barrier_V0": barrier.V0,
         "barrier_x1": barrier.x1,
         "barrier_x2": barrier.x2,
@@ -101,167 +95,57 @@ def _flatten_parameters(
     }
 
 
-_SAVE_FORMATS = {
-    ".csv": "csv",
-    ".csv.gz": "csv.gz",
-    ".npz": "npz",
-    ".txt": "text",
-    ".dat": "text",
-    ".xyz": "text",
-}
-
-
-def _save_kind(filename: str) -> str:
-    """Devuelve el formato de guardado según la extensión de filename.
-
-    Los formatos posibles son 'csv', 'csv.gz', 'npz' y 'text'.
-    Si la extensión no es compatible, lanza ValueError.
-    """
-
-    lowered = str(filename).lower()
-
-    for suffix in sorted(_SAVE_FORMATS, key=len, reverse=True):
-        if lowered.endswith(suffix):
-            return _SAVE_FORMATS[suffix]    # selección de la extensión deseada
-
-    # lista de valores permitidos:
-    allowed = ", ".join(sorted(_SAVE_FORMATS))
-    raise ValueError(
-        f"formato no soportado para guardar datos: {filename!r}. "
-        f"Usa uno de: {allowed}."
-    )
-
-
-def validate_save_filename(filename: str) -> None:
-    """Comprueba que filename tiene una extensión de guardado admitida.
-
-    Solo valida el nombre: no crea ni escribe ningún archivo.
-    """
-
-    _save_kind(filename)
-
-
-def _data_arrays(results: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
-    """Devuelve los arrays x, t y probability de results."""
-
-    if not all(key in results for key in ("x", "t", "probability")):
+def save_results(results: dict, params, study: str, filename: str):
+    """Guarda x, t y |psi|^2 en filename dentro del directorio de la ejecución."""
+    validate_save_filename(filename)
+    required = ("x", "t", "probability")
+    # Iteramos sobre los resultados para comprobar que existen los campos requeridos
+    if not all(key in results for key in required):
         print("\nNo se guardan datos: el estudio no devuelve x, t y probability.")
         return None
 
+    # Transformación a arrays y comprobación de forma
     x = np.asarray(results["x"])
     t = np.asarray(results["t"])
     probability = np.asarray(results["probability"])
-
     if probability.shape != (len(t), len(x)):
-        raise ValueError(
-            "La forma de probability debe ser (len(t), len(x)) para guardar los datos."
-        )
+        raise ValueError("La forma de probability debe ser (len(t), len(x)).")
 
-    return x, t, probability
-
-
-def _data_blocks(x: np.ndarray, t: np.ndarray, probability: np.ndarray):
-    rows_per_chunk = max(1, 250000 // len(x))
-    for start in range(0, len(t), rows_per_chunk):
-        end = min(start + rows_per_chunk, len(t))
-        yield (
-            np.repeat(t[start:end], len(x)),
-            np.tile(x, end - start),
-            probability[start:end].reshape(-1),
-        )
-
-
-def _save_csv(
-    filepath,
-    metadata: dict,
-    x: np.ndarray,
-    t: np.ndarray,
-    probability: np.ndarray,
-    compressed: bool,
-) -> None:
-    """Escribe los datos y los metadatos en filename como CSV.
-
-    Si compressed es True, el CSV se comprime con gzip. La escritura se hace
-    por bloques para mantener un uso de memoria acotado, a través de la variable
-    rows_per_chunk.
-    """
-
-    open_file = gzip.open if compressed else open
-
-    with open_file(filepath, "wt", newline="", encoding="utf-8") as handle:
-        write_header = True
-
-        for t_block, x_block, p_block in _data_blocks(x, t, probability):
-            block = dict(metadata)
-            block["t"] = t_block
-            block["x"] = x_block
-            block["probability"] = p_block
-
-            pd.DataFrame(block).to_csv(
-                handle,
-                index=False,
-                header=write_header,
-                float_format="%.10g",
-            )
-            write_header = False
-
-
-def _save_text(
-    filepath,
-    metadata: dict,
-    x: np.ndarray,
-    t: np.ndarray,
-    probability: np.ndarray,
-) -> None:
-    """Escribe en filename una tabla de texto con metadatos, t, x y |psi|^2."""
-
-    with open(filepath, "w", encoding="utf-8") as handle:
-        for key, value in metadata.items():
-            handle.write(f"# {key} = {value}\n")
-
-        handle.write("# t x probability\n")
-
-        for t_block, x_block, p_block in _data_blocks(x, t, probability):
-            np.savetxt(handle, np.column_stack((t_block, x_block, p_block)), fmt="%.10g")
-
-
-def _save_npz(
-    filepath,
-    metadata: dict,
-    x: np.ndarray,
-    t: np.ndarray,
-    probability: np.ndarray,
-) -> None:
-    """Guarda en filename un NPZ comprimido con metadatos, x, t y |psi|^2."""
-
-    data_npz = dict(metadata)
-    data_npz["x"] = x
-    data_npz["t"] = t
-    data_npz["probability"] = probability
-
-    np.savez_compressed(filepath, **data_npz)
-
-
-def save_results(results: dict, params, study: str, filename: str):
-    """Guarda x, t y |psi|^2 en filename dentro del directorio de la ejecución."""
-
-    kind = _save_kind(filename)
-    arrays = _data_arrays(results)
-    if arrays is None:
-        return None
-
-    x, t, probability = arrays
-    metadata = _flatten_parameters(params, study, get_run_directory().name)
+    # Obtenemos el path del archivo y los metadatos del estudio
     filepath = output_file(filename)
+    metadata = _metadata(params, study)
+    # Transformación a minúsculas
+    name = str(filename).lower()
 
-    if kind == "npz":
-        _save_npz(filepath, metadata, x, t, probability)
-    elif kind == "csv":
-        _save_csv(filepath, metadata, x, t, probability, compressed=False)
-    elif kind == "csv.gz":
-        _save_csv(filepath, metadata, x, t, probability, compressed=True)
+    # Caso de guardado .npz
+    if name.endswith(".npz"):
+        # **metadata:   desempaqueta el diccionario y pasa cada pareja clave--valor como argumento
+        np.savez_compressed(filepath, x=x, t=t, probability=probability, **metadata)
+
+    # Caso de guardado .csv / .csv.gz
+    elif name.endswith(".csv") or name.endswith(".csv.gz"):
+        opener = gzip.open if name.endswith(".csv.gz") else open    # lógica del formato empaquetado .gz
+        with opener(filepath, "wt", newline="", encoding="utf-8") as handle:
+            handle.write(",".join([*metadata.keys(), "t", "x", "probability"]) + "\n")      # encabezado separado por comas
+
+            for i, ti in enumerate(t):
+                meta = ",".join(str(metadata[key]) for key in metadata) # cadena de texto con los valores de los metadatos separados por comas
+                # Si tenemos metadata = {"study": "barrier","V0": 2.0,"sigma": 1.0 } ->  devuelve meta = "barrier,2.0,1.0"
+
+                # Construimos la matriz de tres columnas > t, x, probability; donde t se extiende para todas las posiciones espaciales
+                block = np.column_stack((np.full(len(x), ti), x, probability[i]))
+                for row in block:   # se itera sobre cada fila del bloque y se escriben los valores junto con los parámetros, separados por comas
+                    handle.write(meta + f",{row[0]:.10g},{row[1]:.10g},{row[2]:.10g}\n")
+
+    # Resto de casos .txt, .dat, .xyz
     else:
-        _save_text(filepath, metadata, x, t, probability)
+        with open(filepath, "w", encoding="utf-8") as handle:
+            for key, value in metadata.items():
+                handle.write(f"# {key} = {value}\n")    # se escriben los metadatos como comentarios
+            handle.write("# t x probability\n")     # encabezado
+            for i, ti in enumerate(t):
+                for xi, pi in zip(x, probability[i]):
+                    handle.write(f"{ti:.10g} {xi:.10g} {pi:.10g}\n")        # escritura normal de datos
 
     print(f"\nResultados guardados en {filepath}")
     return filepath

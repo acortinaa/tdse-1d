@@ -16,15 +16,15 @@ except ImportError:
 
 
 # Buscamos el directorio de ficheros donde se guardan los resultados
-BASE_FIGURES_DIR = Path(__file__).resolve().parent.parent / "figures"
+BASE_RESULTS_DIR = Path(__file__).resolve().parent.parent / "results"
 
 REQUIRED_COLUMNS = ["run_id", "t", "x", "probability"]
 
-DEFAULT_INPUT_DIR = BASE_FIGURES_DIR  # directorio de figuras/resultados
+DEFAULT_INPUT_DIR = BASE_RESULTS_DIR  # directorio de figuras/resultados
 DEFAULT_PATTERN = (
     "results_*.csv"  # patrón de búsqueda dentro del directorio a especificar
 )
-DEFAULT_OUTPUT = BASE_FIGURES_DIR / "comparacion_lote.pdf"
+DEFAULT_OUTPUT = BASE_RESULTS_DIR / "comparacion_lote.pdf"
 
 PARAMETER_LABELS = {
     "study": "estudio",
