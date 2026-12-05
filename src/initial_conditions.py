@@ -78,7 +78,7 @@ def build_gaussian_packets(
     return [
         GaussianPacket(
             center=(x0,),
-            k0=(k0 if index % 2 == 0 else -k0,),
+            k0=(k0 if index % 2 == 0 else -k0,),    # propagación alterna
             sigma=(sigma,),
         )
         for index, x0 in enumerate(x0_positions)
@@ -86,20 +86,20 @@ def build_gaussian_packets(
 
 
 def gaussian_packet(coords, packet):
-    """Construye un paquete gaussiano normalizado."""
+    """Construye UN ÚNICO paquete gaussiano normalizado."""
 
     ndim = len(coords)
 
     if ndim != len(packet.center):
         raise ValueError("La dimensión del paquete no coincide con la malla.")
 
-    # Creamos una función de onda compleja con la forma de la malla
+    # Creamos el espacio para una función de onda compleja con la forma de la malla
     psi = np.ones(tuple(len(x) for x in coords), dtype=complex)
 
     for i, (x, x0, k0, sigma) in enumerate(
         zip(coords, packet.center, packet.k0, packet.sigma)
     ):
-        # Preparamos la coordenada para utilizar broadcasting
+        # Preparamos la coordenada para poder utilizar broadcasting
         shape = [1] * ndim
         shape[i] = len(x)
         dx = x.reshape(shape) - x0

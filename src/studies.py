@@ -15,7 +15,6 @@ from analysis import (
     wavepacket_moments,
     probability_density,
     normalization,
-    reflection_transmission,
     reflection_transmission_over_time,
 )
 
@@ -34,6 +33,7 @@ def _packet_positions(params: Parameters) -> tuple[float, ...]:
 
     wave_packet_params = params.wave_packet
 
+    # Llamamos a la función del módulo initial_conditions para validar si son correctas las posiciones
     return resolve_packet_positions(
         wave_packet_params.x0,
         wave_packet_params.x0_positions,
@@ -49,6 +49,8 @@ def _build_initial_state(
 
     wave_packet_params = params.wave_packet
 
+    # Llamamos a la función del módulo initial_conditions para construir a
+    # partir de las posiciones y los parámetros los paquetes de onda asociados
     packets = build_gaussian_packets(
         _packet_positions(params),
         wave_packet_params.k0,
@@ -61,6 +63,8 @@ def _build_initial_state(
     )
 
 
+### CASOS DE ESTUDIO ###
+# CASO 1: Partícula libre
 def run_free_particle_study(
     params: Parameters,
 ):
@@ -183,6 +187,7 @@ def run_free_particle_study(
     }
 
 
+# CASO 2: Barrera simple
 def run_barrier_study(
     params: Parameters,
 ):
@@ -230,15 +235,6 @@ def run_barrier_study(
         probability=probability,
     )
 
-    # Calculamos reflexión y transmisión
-    R, T = reflection_transmission(
-        x,
-        psi,
-        params.barrier.x1,
-        params.barrier.x2,
-        probability=probability,
-    )
-
     # Calculamos reflexión y transmisión durante toda la evolución
     R_t, T_t = reflection_transmission_over_time(
         x,
@@ -248,6 +244,8 @@ def run_barrier_study(
         params.barrier.x2,
         probability=probability,
     )
+    R = float(R_t[-1])
+    T = float(T_t[-1])
 
     # Probabilidad dentro de la región de la barrera
     middle = (x >= params.barrier.x1) & (x <= params.barrier.x2)
@@ -296,7 +294,7 @@ def run_barrier_study(
         "V0": params.barrier.V0,
     }
 
-
+# CASO 3: Barrido por altura
 def run_barrier_height_sweep(
     params: Parameters,
 ):
@@ -339,13 +337,16 @@ def run_barrier_height_sweep(
             V,
         )
 
-        # Calculamos reflexión y transmisión
-        R, T = reflection_transmission(
+        # Calculamos reflexión y transmisión en el instante final
+        R_t, T_t = reflection_transmission_over_time(
             x,
-            psi,
+            t[-1:],
+            psi[-1:],
             params.barrier.x1,
             params.barrier.x2,
         )
+        R = float(R_t[-1])
+        T = float(T_t[-1])
 
         R_values.append(R)
         T_values.append(T)
@@ -374,6 +375,7 @@ def run_barrier_height_sweep(
     }
 
 
+# CASO 4: Barrido por anchura
 def run_barrier_width_sweep(
     params: Parameters,
 ):
@@ -425,13 +427,16 @@ def run_barrier_width_sweep(
             V,
         )
 
-        # Calculamos reflexión y transmisión
-        R, T = reflection_transmission(
+        # Calculamos reflexión y transmisión en el instante final
+        R_t, T_t = reflection_transmission_over_time(
             x,
-            psi,
+            t[-1:],
+            psi[-1:],
             x1,
             x2,
         )
+        R = float(R_t[-1])
+        T = float(T_t[-1])
 
         # Comprobamos la normalización final
         norm_final = np.trapezoid(
@@ -474,6 +479,7 @@ def run_barrier_width_sweep(
     }
 
 
+# CASO 5: Red de barreras
 def run_barrier_lattice_study(
     params: Parameters,
 ):
@@ -536,15 +542,6 @@ def run_barrier_lattice_study(
     x1_first = x1_list[0]
     x2_last = x2_list[-1]
 
-    # Calculamos reflexión y transmisión
-    R, T = reflection_transmission(
-        x,
-        psi,
-        x1_first,
-        x2_last,
-        probability=probability,
-    )
-
     # Calculamos reflexión y transmisión durante toda la evolución
     R_t, T_t = reflection_transmission_over_time(
         x,
@@ -554,6 +551,8 @@ def run_barrier_lattice_study(
         x2=x2_last,
         probability=probability,
     )
+    R = float(R_t[-1])
+    T = float(T_t[-1])
 
     print(f"Normalización final: {norm[-1]:.6f}")
     print(f"R = {R:.6f}")
@@ -587,6 +586,7 @@ def run_barrier_lattice_study(
     }
 
 
+# CASO 6: Potencial de Dirac único
 def run_dirac_study(
     params: Parameters,
 ):
@@ -637,14 +637,6 @@ def run_dirac_study(
         probability=probability,
     )
 
-    R, T = reflection_transmission(
-        x,
-        psi,
-        x0,
-        x0,
-        probability=probability,
-    )
-
     R_t, T_t = reflection_transmission_over_time(
         x,
         t,
@@ -653,6 +645,8 @@ def run_dirac_study(
         x0,
         probability=probability,
     )
+    R = float(R_t[-1])
+    T = float(T_t[-1])
 
     print(f"Normalización final: {norm[-1]:.6f}")
     print(f"R = {R:.6f}")
@@ -694,7 +688,8 @@ def run_dirac_study(
 def run_all_studies(params: Parameters):
     raise (
         NotImplementedError(
-            "Agrupación aun no implementada. Lanzar simulaciones por separado."
+            "Agrupación aun no implementada. \
+            Lanzar simulaciones por separado o mediante el script run_cases.sh."
         )
     )
     # run_free_particle_study(params)

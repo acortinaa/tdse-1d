@@ -14,7 +14,23 @@ def _analytical_wavefunction(
     t: float,
     params: Parameters,
 ) -> np.ndarray:
-    """Inicializa la función de onda analítica de la superposición."""
+    """Evalúa la solución analítica de la superposición de paquetes.
+
+    Parameters
+    ----------
+    x : np.ndarray
+        Coordenadas espaciales.
+    t : float
+        Instante temporal.
+    params : Parameters
+        Parámetros del estudio, de los que se toman las posiciones, el número
+        de onda y la anchura de los paquetes.
+
+    Returns
+    -------
+    np.ndarray
+        Función de onda analítica evaluada en ``x`` y ``t``.
+    """
 
     wave_packet_params = params.wave_packet
 
@@ -38,7 +54,22 @@ def _l2_error(
     psi_numerica: np.ndarray,
     psi_referencia: np.ndarray,
 ) -> float:
-    """Devuelve el error L2 entre solución numérica y de referencia"""
+    """Calcula el error L2 entre dos soluciones.
+
+    Parameters
+    ----------
+    x : np.ndarray
+        Coordenadas espaciales.
+    psi_numerica : np.ndarray
+        Solución numérica.
+    psi_referencia : np.ndarray
+        Solución de referencia.
+
+    Returns
+    -------
+    float
+        Norma L2 de la diferencia ``psi_numerica - psi_referencia``.
+    """
 
     return float(
         np.sqrt(
@@ -54,7 +85,24 @@ def _convergence_order(
     df: pd.DataFrame,
     resolution_column: str,
 ) -> float:
-    """Calcula el orden de convergencia y lo añade a un Dataframe"""
+    """Estima el orden de convergencia a partir de una tabla de errores.
+
+    Ajusta por mínimos cuadrados ``log(error)`` frente a ``log(resolution)``
+    y devuelve la pendiente del ajuste.
+
+    Parameters
+    ----------
+    df : pd.DataFrame
+        Tabla con la columna de resolución y la columna ``error_L2``.
+    resolution_column : str
+        Nombre de la columna que contiene la resolución (``dx`` o ``dt``).
+
+    Returns
+    -------
+    float
+        Pendiente del ajuste o ``np.nan`` si no hay al menos dos puntos
+        válidos.
+    """
 
     resolution = df[resolution_column].to_numpy()
     error = df["error_L2"].to_numpy()
@@ -83,7 +131,37 @@ def numerical_analysis_cranknicolson(
     params: Parameters,
     PLOT_CONDITION: bool = True,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-    """Realiza el análisis numérico completo siguiendo el esquema de Crank-Nicolson y comparándolo con la solución analítica"""
+    """Compara Crank-Nicolson con la solución analítica y estudia la convergencia.
+
+    Calcula el error L2 y la normalización a lo largo de la simulación,
+    comprueba que el dominio contiene los paquetes hasta ``tf`` y realiza
+    experimentos de convergencia espacial y temporal. Opcionalmente genera
+    las gráficas correspondientes.
+
+    Parameters
+    ----------
+    x : np.ndarray
+        Coordenadas espaciales de la simulación principal.
+    t : np.ndarray
+        Instantes temporales de la simulación principal.
+    psi_analitica : np.ndarray
+        Solución analítica con forma ``(nt, nx)``.
+    psi_numerica : np.ndarray
+        Solución numérica con forma ``(nt, nx)``.
+    params : Parameters
+        Parámetros del estudio (malla, paquete de ondas, etc.).
+    PLOT_CONDITION : bool, optional
+        Si es ``True`` se guardan las gráficas de error y convergencia.
+
+    Returns
+    -------
+    df_analysis : pd.DataFrame
+        Error L2 y normalización en cada instante temporal.
+    df_spatial : pd.DataFrame
+        Errores obtenidos en los experimentos de convergencia espacial.
+    df_temporal : pd.DataFrame
+        Errores obtenidos en los experimentos de convergencia temporal.
+    """
 
     # Error L2 y normalización durante la simulación
 
