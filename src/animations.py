@@ -1,4 +1,5 @@
 from output_paths import output_file
+from analysis import normalization, spatial_populations
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -38,7 +39,7 @@ def animate_time_evolution(
     output_path = output_file(output_path)
 
     # Comprobamos que disponemos de los datos necesarios
-    required = ("x", "t", "V", "probability", "R_t", "T_t", "x1", "x2")
+    required = ("x", "t", "V", "probability", "x1", "x2")
     missing = [
         key for key in required if key not in results
     ]  # lista de datos faltantes
@@ -50,8 +51,6 @@ def animate_time_evolution(
     t = np.asarray(results["t"])
     V = np.asarray(results["V"])
     probability = np.asarray(results["probability"])
-    R = np.asarray(results["R_t"])
-    T = np.asarray(results["T_t"])
     x1 = float(results["x1"])
     x2 = float(results["x2"])
 
@@ -60,8 +59,6 @@ def animate_time_evolution(
         raise ValueError("La forma de probability debe ser (len(t), len(x)).")
     if V.shape != x.shape:
         raise ValueError("El potencial V debe tener la misma forma que x.")
-    if R.size != t.size or T.size != t.size:
-        raise ValueError("R_t y T_t deben tener tantos elementos como t.")
     if len(x) < 2 or len(t) < 2:
         raise ValueError("Se necesitan al menos dos puntos en cada eje.")
     if max_frames < 2 or fps < 1 or dpi < 40:
@@ -90,19 +87,25 @@ def animate_time_evolution(
 
     # DOC. -> This function takes N 1-D sequences and returns N outputs with N dimensions each, such that the shape is 1 in all but one dimension and the dimension with the non-unit shape value cycles through all N dimensions.
 
-    # Probabilidad en la región entre los límites exteriores del estudio
-    region_mask = (x >= x1) & (x <= x2)
-    if np.count_nonzero(region_mask) < 2:
-        raise ValueError("La región de dispersión contiene menos de dos puntos.")
-    P_region = np.trapezoid(
-        probability[:, region_mask], x[region_mask], axis=1
-    )  # calculamos la probabilidad en la región
+    # Los resultados antiguos pueden reconstruir el balance desde la densidad.
+    population_keys = ("P_left", "P_region", "P_right")
+    if all(key in results for key in population_keys):
+        left, region, right = (np.asarray(results[key]) for key in population_keys)
+    else:
+        left, region, right = spatial_populations(x, probability, x1, x2)
+    if "P_total" in results:
+        total = np.asarray(results["P_total"])
+    else:
+        total = normalization(x, None, probability=probability)
+    if any(series.shape != t.shape for series in (left, region, right, total)):
+        raise ValueError("Las poblaciones y la norma deben tener la misma forma que t.")
+    balance = left + region + right
 
     # Figura compuesta
     fig, axs = plt.subplots(2, 2, figsize=(10, 6))
     ax_profile = axs[0, 0]
     ax_spacetime = axs[0, 1]
-    ax_reflection = axs[1, 0]
+    ax_populations = axs[1, 0]
     ax_region = axs[1, 1]
 
     fig.suptitle(
@@ -164,18 +167,14 @@ def animate_time_evolution(
     ax_spacetime.set_title("Trayectoria espacio-temporal")
     fig.colorbar(image, ax=ax_spacetime, label=r"$|\psi(x,t)|^2$")
 
-    # Marcamos las posiciones de todas las barreras usando el potencial
-    active = V > 0
-    transitions = np.diff(np.r_[False, active, False].astype(int))
-    starts = np.flatnonzero(transitions == 1)
-    ends = np.flatnonzero(transitions == -1) - 1
-    for start, end in zip(starts, ends):
-        ax_spacetime.axvline(
-            x[start], color="cyan", linestyle=":", linewidth=0.8, alpha=0.7
-        )
-        ax_spacetime.axvline(
-            x[end], color="cyan", linestyle=":", linewidth=0.8, alpha=0.7
-        )
+    # Usamos las caras que también definen los cortes de integración.
+    intervals = results.get("intervals")
+    if intervals is None:
+        transitions = np.diff(np.r_[False, V != 0, False].astype(int))
+        intervals = zip(x[transitions[:-1] == 1], x[transitions[1:] == -1])
+    for start, end in intervals:
+        for edge in dict.fromkeys((start, end)):
+            ax_spacetime.axvline(edge, color="cyan", linestyle=":", linewidth=0.8, alpha=0.7)
 
     map_time_text = ax_spacetime.text(
         0.03,
@@ -186,28 +185,26 @@ def animate_time_evolution(
         bbox={"facecolor": "black", "alpha": 0.75, "edgecolor": "none"},
     )
 
-    # 3. Reflexión y transmisión
-    (line_R,) = ax_reflection.plot([], [], label="$R(t)$")
-    (line_T,) = ax_reflection.plot([], [], label="$T(t)$")
-    (line_R_plus_T,) = ax_reflection.plot([], [], "--", label="$R(t)+T(t)$")
-    ax_reflection.set_xlabel("$t$")
-    ax_reflection.set_ylabel("Probabilidad")
-    ax_reflection.set_xlim(t[0], t[-1])
-    ax_reflection.set_ylim(0, 1.05)
-    ax_reflection.legend(fontsize=8)
-    ax_reflection.set_title("Reflexión y transmisión")
+    # 3. Poblaciones espaciales
+    (line_left,) = ax_populations.plot([], [], label="Izquierda")
+    (line_right,) = ax_populations.plot([], [], label="Derecha")
+    (line_region,) = ax_populations.plot([], [], label="Región de interacción")
+    ax_populations.set_xlabel("$t$")
+    ax_populations.set_ylabel("Probabilidad")
+    ax_populations.set_xlim(t[0], t[-1])
+    ax_populations.set_ylim(0, 1.05)
+    ax_populations.legend(fontsize=8, loc="best")
+    ax_populations.set_title("Poblaciones espaciales")
 
-    # 4. Probabilidad en la región de dispersión
-    (line_region,) = ax_region.plot([], [], label=r"$P_{\mathrm{region}}(t)$")
-    (line_balance,) = ax_region.plot(
-        [], [], "--", label=r"$R(t)+T(t)+P_{\mathrm{region}}(t)$"
-    )
+    # 4. Balance de probabilidad
+    (line_balance,) = ax_region.plot([], [], "--", label="Suma de poblaciones")
+    (line_total,) = ax_region.plot([], [], ":", label="Norma total")
     ax_region.axhline(1.0, linestyle=":", color="black", alpha=0.7, label="Unidad")
     ax_region.set_xlim(t[0], t[-1])
     ax_region.set_ylim(0, 1.05)
     ax_region.set_xlabel("$t$")
     ax_region.set_ylabel("Probabilidad")
-    ax_region.legend(fontsize=7)
+    ax_region.legend(fontsize=7, loc="best")
     ax_region.set_title("Balance de probabilidad")
 
     fig.tight_layout(rect=(0, 0, 1, 0.95))
@@ -225,25 +222,16 @@ def animate_time_evolution(
         visible_map[:n_visible, :] = probability_map[:n_visible, :]
         image.set_data(visible_map)
 
-        line_R.set_data(t[: frame + 1], R[: frame + 1])
-        line_T.set_data(t[: frame + 1], T[: frame + 1])
-        line_R_plus_T.set_data(t[: frame + 1], R[: frame + 1] + T[: frame + 1])
-        line_region.set_data(t[: frame + 1], P_region[: frame + 1])
-        line_balance.set_data(
-            t[: frame + 1],
-            R[: frame + 1] + T[: frame + 1] + P_region[: frame + 1],
-        )
+        visible = slice(frame + 1)
+        line_left.set_data(t[visible], left[visible])
+        line_right.set_data(t[visible], right[visible])
+        line_region.set_data(t[visible], region[visible])
+        line_balance.set_data(t[visible], balance[visible])
+        line_total.set_data(t[visible], total[visible])
 
         return (
-            line_density,
-            time_text,
-            map_time_text,
-            image,
-            line_R,
-            line_T,
-            line_R_plus_T,
-            line_region,
-            line_balance,
+            line_density, time_text, map_time_text, image,
+            line_left, line_right, line_region, line_balance, line_total,
         )
 
     animation = FuncAnimation(

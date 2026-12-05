@@ -96,7 +96,7 @@ def _metadata(params, study: str) -> dict:
 
 
 def save_results(results: dict, params, study: str, filename: str):
-    """Guarda x, t y |psi|^2 en filename dentro del directorio de la ejecución."""
+    """Guarda la densidad y sus metadatos; en NPZ también las poblaciones."""
     validate_save_filename(filename)
     required = ("x", "t", "probability")
     # Iteramos sobre los resultados para comprobar que existen los campos requeridos
@@ -114,13 +114,21 @@ def save_results(results: dict, params, study: str, filename: str):
     # Obtenemos el path del archivo y los metadatos del estudio
     filepath = output_file(filename)
     metadata = _metadata(params, study)
+    if "x1" in results and "x2" in results:
+        metadata.update(interaction_x1=results["x1"], interaction_x2=results["x2"])
     # Transformación a minúsculas
     name = str(filename).lower()
 
     # Caso de guardado .npz
     if name.endswith(".npz"):
-        # **metadata:   desempaqueta el diccionario y pasa cada pareja clave--valor como argumento
-        np.savez_compressed(filepath, x=x, t=t, probability=probability, **metadata)
+        populations = {
+            key: results[key]
+            for key in ("P_left", "P_region", "P_right", "P_total")
+            if key in results
+        }
+        np.savez_compressed(
+            filepath, x=x, t=t, probability=probability, **metadata, **populations,
+        )
 
     # Caso de guardado .csv / .csv.gz
     elif name.endswith(".csv") or name.endswith(".csv.gz"):

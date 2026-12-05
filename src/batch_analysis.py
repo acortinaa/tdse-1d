@@ -40,6 +40,8 @@ PARAMETER_LABELS = {
     "barrier_width": "anchura",
     "lattice_n_obstacles": "nº de barreras",
     "lattice_gap": "gap",
+    "interaction_x1": "inicio región",
+    "interaction_x2": "fin región",
     "grid_tf": "tf",
     "grid_xmin": "xmin",
     "grid_xmax": "xmax",

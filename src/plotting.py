@@ -1,5 +1,7 @@
 from output_paths import output_file
 
+from collections.abc import Sequence
+
 import numpy as np
 import matplotlib.pyplot as plt
 import scienceplots
@@ -94,8 +96,8 @@ def plot_space_time(
     x: np.ndarray,
     t: np.ndarray,
     probability: np.ndarray,
-    x1_list: list[float],
-    x2_list: list[float],
+    x1_list: Sequence[float],
+    x2_list: Sequence[float],
     study_case: str,
 ) -> None:
 
@@ -162,13 +164,10 @@ def plot_space_time(
     )
 
     for x1, x2 in zip(x1_list, x2_list):
-        axs[1].axvspan(
-            x1,
-            x2,
-            alpha=0.25,
-            color="gray",
-            linewidth=0,
-        )
+        if x1 == x2:
+            axs[1].axvline(x1, color="gray", alpha=0.5)
+        else:
+            axs[1].axvspan(x1, x2, alpha=0.25, color="gray", linewidth=0)
 
     axs[1].set_xlabel("$x$")
     axs[1].set_ylabel("$t$")
@@ -186,43 +185,62 @@ def plot_space_time(
     plt.close(fig)
 
 
+def _plot_populations(ax, samples, left, right, region, *, markers=False):
+    ax.plot(samples, left, "o-" if markers else "-", label="Izquierda")
+    ax.plot(samples, right, "s-" if markers else "-", label="Derecha")
+    if region is not None:
+        ax.plot(samples, region, "^-" if markers else "-", label="Región de interacción")
+    ax.set_ylabel("Probabilidad")
+
+
+def _plot_balance(ax, samples, left, right, region, total):
+    if region is None:
+        ax.plot(samples, left + right, "--", label="Suma exterior")
+    else:
+        ax.plot(samples, left + region + right, "--", label="Suma de poblaciones")
+    if total is not None:
+        ax.plot(samples, total, ":", label="Norma total")
+    ax.set_ylabel("Probabilidad")
+
+
 def plot_reflection_transmission(
     t: np.ndarray,
     R: np.ndarray,
     T: np.ndarray,
+    *,
+    P_region: np.ndarray | None = None,
+    P_total: np.ndarray | None = None,
 ) -> None:
-
+    """Representa poblaciones espaciales. R y T son los argumentos históricos."""
     fig, ax = plt.subplots()
-
-    ax.plot(
-        t,
-        R,
-        label="$R(t)$",
-    )
-
-    ax.plot(
-        t,
-        T,
-        label="$T(t)$",
-    )
-
-    ax.plot(
-        t,
-        R + T,
-        "--",
-        label="$R(t)+T(t)$",
-    )
-
+    _plot_populations(ax, t, R, T, P_region)
+    _plot_balance(ax, t, R, T, P_region, P_total)
     ax.set_xlabel("$t$")
-    ax.set_ylabel("Probabilidad")
-    ax.legend()
+    ax.set_title("Poblaciones espaciales")
+    ax.legend(loc="best")
 
     fig.tight_layout()
-    _save_figure(
-        fig,
-        FILENAMES["reflection_transmission"],
-    )
+    _save_figure(fig, FILENAMES["reflection_transmission"])
+    plt.close(fig)
 
+
+def _plot_barrier_sweep(samples, left, right, region, total, xlabel, filename, *,
+                        E0=None, V0=None):
+    fig, axs = plt.subplots(1, 2, figsize=(7.16, 2.8))
+    _plot_populations(axs[0], samples, left, right, region, markers=True)
+    if E0 is not None:
+        axs[0].axvline(E0, linestyle=":", color="gray", label=r"$k_0^2/2$")
+    axs[0].set_title("Poblaciones finales" if V0 is None else rf"Poblaciones finales ($V_0={V0:.2f}$)")
+
+    _plot_balance(axs[1], samples, left, right, region, total)
+    axs[1].axhline(1.0, linestyle="-.", color="gray", label="Unidad")
+    axs[1].set_title("Balance de probabilidad")
+
+    for ax in axs:
+        ax.set_xlabel(xlabel)
+        ax.legend()
+    fig.tight_layout()
+    _save_figure(fig, filename)
     plt.close(fig)
 
 
@@ -231,69 +249,13 @@ def plot_barrier_height_sweep(
     R: np.ndarray,
     T: np.ndarray,
     E0: float,
+    *,
+    P_region: np.ndarray | None = None,
+    P_total: np.ndarray | None = None,
 ) -> None:
-
-    fig, axs = plt.subplots(
-        1,
-        2,
-        figsize=(7.16, 2.8),
+    _plot_barrier_sweep(
+        V0, R, T, P_region, P_total, r"$V_0$", FILENAMES["barrier_height_sweep"], E0=E0,
     )
-
-    # Reflexión y transmisión frente a la altura
-    axs[0].plot(
-        V0,
-        R,
-        "o-",
-        label="$R$",
-    )
-
-    axs[0].plot(
-        V0,
-        T,
-        "s-",
-        label="$T$",
-    )
-
-    axs[0].axvline(
-        E0,
-        linestyle=":",
-        color="gray",
-        label=r"$E_0$",
-    )
-
-    axs[0].set_xlabel(r"$V_0$")
-    axs[0].set_ylabel("Probabilidad")
-    axs[0].set_title("Reflexión y transmisión")
-    axs[0].legend()
-
-    # Comprobación del balance de probabilidad
-    axs[1].plot(
-        V0,
-        R + T,
-        "o-",
-        label="$R+T$",
-    )
-
-    axs[1].axhline(
-        1.0,
-        linestyle="--",
-        color="gray",
-        label="Unidad",
-    )
-
-    axs[1].set_xlabel(r"$V_0$")
-    axs[1].set_ylabel("Probabilidad")
-    axs[1].set_title("Balance de probabilidad")
-    axs[1].legend()
-
-    fig.tight_layout()
-
-    _save_figure(
-        fig,
-        FILENAMES["barrier_height_sweep"],
-    )
-
-    plt.close(fig)
 
 
 def plot_barrier_width_sweep(
@@ -301,59 +263,11 @@ def plot_barrier_width_sweep(
     R: np.ndarray,
     T: np.ndarray,
     V0: float,
+    *,
+    P_region: np.ndarray | None = None,
+    P_total: np.ndarray | None = None,
 ) -> None:
-
-    fig, axs = plt.subplots(
-        1,
-        2,
-        figsize=(7.16, 2.8),
+    _plot_barrier_sweep(
+        widths, R, T, P_region, P_total, r"Anchura $a=x_2-x_1$",
+        FILENAMES["barrier_width_sweep"], V0=V0,
     )
-
-    # Reflexión y transmisión frente a la anchura
-    axs[0].plot(
-        widths,
-        R,
-        "o-",
-        label="$R$",
-    )
-
-    axs[0].plot(
-        widths,
-        T,
-        "s-",
-        label="$T$",
-    )
-
-    axs[0].set_xlabel(r"Anchura $a=x_2-x_1$")
-    axs[0].set_ylabel("Probabilidad")
-    axs[0].set_title(rf"$V_0={V0:.2f}$")
-    axs[0].legend()
-
-    # Comprobación del balance de probabilidad
-    axs[1].plot(
-        widths,
-        R + T,
-        "o-",
-        label="$R+T$",
-    )
-
-    axs[1].axhline(
-        1.0,
-        linestyle="--",
-        color="gray",
-        label="Unidad",
-    )
-
-    axs[1].set_xlabel(r"Anchura $a=x_2-x_1$")
-    axs[1].set_ylabel("Probabilidad")
-    axs[1].set_title("Balance de probabilidad")
-    axs[1].legend()
-
-    fig.tight_layout()
-
-    _save_figure(
-        fig,
-        FILENAMES["barrier_width_sweep"],
-    )
-
-    plt.close(fig)

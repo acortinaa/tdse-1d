@@ -198,20 +198,46 @@ y por la resolución necesaria para representar el potencial y el paquete.
 | Normalización | \(\int \rho\,dx\) | =normalization= |
 | Posición media | \(\langle x\rangle=\int x\rho\,dx\) | =wavepacket_moments= |
 | Anchura | \(\sigma_x=\sqrt{\langle x^2\rangle-\langle x\rangle^2}\) | =wavepacket_moments= |
-| Reflexión | \(R=\int_{x<x_1}\rho\,dx\) | =reflection_transmission= |
-| Transmisión | \(T=\int_{x>x_2}\rho\,dx\) | =reflection_transmission= |
-| Probabilidad en la barrera | \(P=\int_{x_1}^{x_2}\rho\,dx\) | Calculada en =studies.py= |
+| Población izquierda | \(P_{\rm left}=\int_{x_{\min}}^{x_1}\rho\,dx\) | =spatial_populations= |
+| Población interior | \(P_{\rm region}=\int_{x_1}^{x_2}\rho\,dx\) | =spatial_populations= |
+| Población derecha | \(P_{\rm right}=\int_{x_2}^{x_{\max}}\rho\,dx\) | =spatial_populations= |
 | Error \(L_2\) | \(\lVert\psi_{\text{num}}-\psi_{\text{ref}}\rVert_2\) | =numerical_analysis.py= |
 
-En los estudios con barrera se comprueba el balance
+Los cortes efectivos proceden de la geometría del potencial. En una red
+delimitan su extensión completa, incluidos los huecos. Cada trapecio se
+reparte en los cortes integrando la interpolación lineal de \(\rho\). Así,
+cada tramo del dominio aporta una sola vez. Para una delta puntual, los
+cortes coinciden en el nodo efectivo y \(P_{\rm region}=0\).
 
-\begin{equation}
-R+T+P_{\text{barrera}}=1,
-\label{eq:balance}
-\end{equation}
+En cada instante se compara \(P_{\rm left}+P_{\rm region}+P_{\rm right}\) con
+la norma trapezoidal independiente \(P_{\rm total}\), sin ajustar ninguna
+población. La comprobación usa tolerancia relativa \(10^{-12}\) y absoluta
+\(10^{-14}\) para detectar discrepancias de cuadratura. Es independiente del
+criterio físico para interpretar la dispersión y no exige que la norma sea 1.
 
-mientras que \(R+T\) es menor que la unidad mientras el paquete todavía ocupa
-la región del obstáculo.
+Con un único paquete incidente desde la izquierda, \(R\) y \(T\) se estiman
+con las poblaciones izquierda y derecha una vez separadas las ondas
+salientes. Para incidencia desde la derecha se intercambian ambas
+poblaciones. Con una superposición coherente, los exteriores pueden contener
+amplitudes reflejadas y transmitidas de distintos paquetes, con interferencia.
+
+El umbral de \(10^{-3}\) se aplica únicamente a la preparación: probabilidad
+fuera del lado de incidencia, fracción gaussiana recortada por el dominio
+o fracción espectral con momento contraincidente. También se avisa si un
+centro está dentro de la región, se aleja del potencial, hay incidencia
+bilateral o una cara está a una distancia de la pared igual o inferior a
+la mayor anchura inicial de los paquetes o a un paso de malla, lo que sea
+mayor. Los avisos dejan continuar la evolución.
+
+Tener poca población interior es una comprobación necesaria para estimar la
+dispersión completa con poblaciones exteriores. También hay que confirmar
+que terminó la llegada del paquete, que las poblaciones salientes se han
+estabilizado y que ampliar el dominio evita el retorno de las paredes de
+Dirichlet. El programa no fija un corte numérico para certificar ese
+régimen. En incidencia unilateral compatible, las claves históricas
+=R=, =T=, =R_t= y =T_t= son candidatos condicionales ordenados por lado de
+incidencia. En preparaciones incompatibles valen =None=, o =NaN= para los
+valores del barrido. Las gráficas y el terminal muestran poblaciones espaciales.
 
 * Arquitectura del software
 
@@ -354,8 +380,8 @@ primero la simulación y después muestra el error de argumentos.
 3. *Converger.* Revisar =convergenciaespacial.pdf= y
    =convergenciatemporal.pdf= y seleccionar \(\Delta x\), \(\Delta t\).
 4. *Producir.* Ejecutar el estudio científico con un =--run-id= descriptivo.
-5. *Analizar.* Revisar normalización, balance \(R+T+P\), mapas
-   espacio-temporales y curvas de reflexión/transmisión.
+5. *Analizar.* Revisar normalización, balance de las tres poblaciones, mapas
+   espacio-temporales y curvas de poblaciones espaciales.
 6. *Animar.* Generar el GIF para presentaciones o material divulgativo.
 7. *Archivar.* Conservar el directorio de la ejecución junto con la versión
    del código y los parámetros impresos.
@@ -426,15 +452,19 @@ El cálculo es vectorizado sobre el array =x=.
 
 ** =potentials.py=: definición de potenciales
 
-- =delta_dirac(x, V0, x0)=: construye una delta discreta. Compara exactamente
-  ~x == x0~; no se emplea en los estudios actuales.
-- =rectangular_barrier(x, V0, x1, x2)=: define una barrera rectangular e incluye
-  ambos extremos del intervalo.
-- =barrier_lattice(x, V0, x1, x2, n_obstacles, gap)=: construye una red de
-  barreras equiespaciadas como suma de barreras rectangulares.
+- =delta_dirac(x, V0, x0)=: representa la intensidad integrada =V0= con
+  altura =V0/dx= en el nodo interior más cercano. El corte usa ese nodo.
+- =rectangular_barrier(x, V0, x1, x2)=: incluye ambos extremos del intervalo.
+- =barrier_lattice(x, V0, x1, x2, n_obstacles, gap)=: muestrea rectángulos
+  equiespaciados construidos por =lattice_intervals=.
 
-La red se construye con periodo \(p=(x_2-x_1)+\text{gap}\) y posiciones
-\(x_{1,i}=x_1+ip\), \(x_{2,i}=x_{1,i}+(x_2-x_1)\).
+La red se ancla en \(x_1\). Para =gap > 0=, el periodo es
+\(p=(x_2-x_1)+\text{gap}\) y el rectángulo \(i\) ocupa
+\([x_1+ip,\,x_2+ip]\). Con =gap = 0=, las barreras contiguas son una sola
+meseta de altura \(V_0\) y anchura \(n_{\rm obstacles}(x_2-x_1)\). Se
+rechazan geometrías que salen del dominio y se avisa cuando una barrera o
+un hueco contiene menos de dos nodos interiores. Contar los nodos no
+sustituye una comprobación de convergencia con el refinamiento de malla.
 
 ** =crank_nicolson.py=: evolución temporal
 
@@ -469,13 +499,10 @@ Características principales:
   \(N(t)\).
 - =wavepacket_moments(x, psi)=: calcula la posición media
   \(\langle x\rangle(t)\) y la anchura \(\sigma_x(t)\).
-- =reflection_transmission(x, psi, x1, x2)=: devuelve \(R\) y \(T\) en \(t_f\).
-- =reflection_transmission_over_time(x, t, psi, x1, x2)=: devuelve las curvas
-  completas \(R(t)\) y \(T(t)\).
-
-Las máscaras espaciales son =x < x1= para la región reflejada y =x > x2= para
-la transmitida. La región interior de la barrera no se incluye en \(R+T\), de
-ahí la necesidad del término \(P_{\text{barrera}}\).
+- =spatial_populations(x, probability, x1, x2)=: devuelve las tres
+  poblaciones para un perfil o para toda la evolución.
+- =reflection_transmission_over_time(x, t, psi, x1, x2)=: conserva la firma
+  histórica y devuelve las dos poblaciones exteriores en orden espacial.
 
 ** =numerical_analysis.py=: error y convergencia
 
@@ -516,11 +543,11 @@ directorio de la ejecución actual con ~dpi=300~ y ~bbox_inches="tight"~.
   =barreradepotencial_unidimensional.pdf=.
 - =plot_space_time=: dibuja el mapa de densidad y las curvas de nivel. Archivo:
   =<caso>_ev_temporal.pdf=.
-- =plot_reflection_transmission=: representa \(R(t)\), \(T(t)\) y \(R+T\). Archivo:
+- =plot_reflection_transmission=: representa las poblaciones y la norma. Archivo:
   =reflection_transmission.pdf=.
-- =plot_barrier_height_sweep=: representa \(R,T\) y el balance frente a \(V_0\);
+- =plot_barrier_height_sweep=: representa las poblaciones finales y el balance frente a \(V_0\);
   genera =barrido_altura_barrera.pdf=.
-- =plot_barrier_width_sweep=: representa \(R,T\) y el balance frente a la
+- =plot_barrier_width_sweep=: representa las poblaciones finales y el balance frente a la
   anchura; genera =barrido_anchura_barrera.pdf=.
 
 =plot_wave_packets= y =plot_barrier= son funciones disponibles que no se invocan
@@ -533,8 +560,8 @@ Genera un GIF con cuatro paneles:
 
 1. Perfil de densidad \(|\psi(x,t)|^2\) y potencial \(V(x)\).
 2. Mapa espacio-temporal que se revela progresivamente.
-3. Reflexión y transmisión frente al tiempo.
-4. Balance \(R(t)+T(t)+P_{\text{región}}(t)\) frente al tiempo.
+3. Poblaciones izquierda, interior y derecha frente al tiempo.
+4. Suma de las poblaciones y norma total frente al tiempo.
 
 #+begin_src python
 animate_time_evolution(
@@ -605,14 +632,13 @@ Las funciones disponibles se resumen a continuación.
 
 - =run_free_particle_study=: partícula libre. Devuelve la malla, \(\psi\), la
   densidad, la norma, el análisis y las tablas de convergencia.
-- =run_barrier_study=: barrera única. Devuelve la evolución, \(R\), \(T\),
-  \(R(t)\), \(T(t)\) y los parámetros del potencial.
-- =run_barrier_height_sweep=: barrido de altura. Devuelve =V0=, =R=, =T= y
-  =R_plus_T=.
-- =run_barrier_width_sweep=: barrido de anchura. Devuelve =width=, =R=, =T=,
-  =R_plus_T= y =normalization=.
-- =run_barrier_lattice_study=: red de barreras. Devuelve la evolución,
-  \(R\), \(T\), \(R(t)\), \(T(t)\) y los parámetros de la red.
+- =run_barrier_study=: barrera única. Devuelve la evolución, las poblaciones,
+  la norma y los límites de integración.
+- =run_barrier_height_sweep= y =run_barrier_width_sweep=: poblaciones y
+  norma finales en función de la altura o la anchura.
+- =run_barrier_lattice_study=: red de barreras. Comparte los observables
+  del caso de barrera única y añade los parámetros de la red.
+- =run_dirac_study=: delta. Usa como corte el nodo donde se coloca el potencial.
 - =run_all_studies=: agrupación. No implementado actualmente.
 
 ** =main.py=: punto de entrada
@@ -654,9 +680,8 @@ final, y el error \(L_2\) final.
 rectangular.
 
 *Procedimiento.* Se define \(V(x)=V_0\) en \([x_1,x_2]\) y cero fuera. Se
-evoluciona el paquete y se calculan \(R\), \(T\), \(R(t)\), \(T(t)\) y la
-probabilidad dentro de la barrera en \(t_f\). Se comprueba
-\(R+T+P_{\text{barrera}}\approx1\).
+evoluciona el paquete, se calculan las tres poblaciones y se contrasta su
+suma con la norma a lo largo de toda la simulación.
 
 *Salidas.* =barrera_de_potencial_ev_temporal.pdf= y
 =reflection_transmission.pdf=, además del GIF =barrera_animacion.gif= si se usa
@@ -676,7 +701,7 @@ V_0\in\{0.0,\,0.5,\,1.0,\,1.5,\,2.0,\,2.5,\,3.0,\,4.0\},
 \]
 
 manteniendo fijos \(x_1\), \(x_2\) y el estado inicial. Para cada altura se
-calculan \(R\) y \(T\) en \(t_f\). La figura incluye una línea vertical en
+calculan las poblaciones en el instante final. La figura incluye una línea vertical en
 \(E_0=k_0^2/2\) para separar los regímenes \(V_0<E_0\) y \(V_0>E_0\).
 
 *Salidas.* =barrido_altura_barrera.pdf=.
@@ -695,7 +720,7 @@ a\in\{0.25,\,0.5,\,0.75,\,1.0,\,1.5,\,2.0,\,2.5,\,3.0\},
 \]
 
 manteniendo fijo el centro de la barrera y \(V_0\). Para cada anchura se
-calculan \(R\), \(T\) y la normalización final.
+calculan las poblaciones y la norma final.
 
 *Salidas.* =barrido_anchura_barrera.pdf=.
 
@@ -709,9 +734,9 @@ obstáculos y el papel de la interferencia entre barreras.
 
 *Procedimiento.* Se construyen =n_obstacles= barreras de anchura
 \(x_2-x_1\) separadas una distancia =gap=. El periodo es
-\(p=(x_2-x_1)+\text{gap}\). Se calculan \(R\) y \(T\) tomando como región
-central los límites exteriores de la red, y se representan los perfiles
-espacio-temporales junto con las posiciones de todas las barreras.
+\(p=(x_2-x_1)+\text{gap}\). La población central abarca desde la primera
+cara hasta la última, incluidos todos los huecos. Esos mismos límites
+proceden de los intervalos usados para muestrear el potencial y dibujarlo.
 
 *Salidas.* =red_de_barreras_ev_temporal.pdf=,
 =reflection_transmission.pdf= y, opcionalmente, =red_barreras_animacion.gif=.
@@ -733,9 +758,8 @@ lanzarse por separado.
 
 | Criterio | Comprobación esperada |
 |----------+-----------------------|
-| Normalización | \(N(t)\approx1\) durante toda la evolución |
-| Balance con barrera | \(R+T+P_{\text{barrera}}\approx1\) en \(t_f\) |
-| Balance dinámico | \(R(t)+T(t)+P_{\text{región}}(t)\approx1\) |
+| Normalización | \(N(t)\approx N(0)\) tras imponer Dirichlet |
+| Balance dinámico | \(P_{\rm left}(t)+P_{\rm region}(t)+P_{\rm right}(t)\approx N(t)\) |
 | Error \(L_2\) | Decrece al refinar la malla |
 | Orden espacial | \(p\approx2\) en el régimen asintótico |
 | Orden temporal | \(p\approx2\) en el régimen asintótico |
@@ -756,19 +780,19 @@ habituales son:
 
 ** Conservación de la probabilidad
 
-El esquema es conservativo en el sentido de que no introduce disipación
-artificial. Las pequeñas desviaciones de la unidad proceden de la
-discretización espacial, de la integración trapezoidal y de las condiciones de
-contorno. Un descenso sistemático de \(N(t)\) o un crecimiento anómalo de
-\(R+T\) son indicadores de una malla inadecuada o de un dominio insuficiente.
+El esquema conserva la norma de la condición inicial después de imponer
+Dirichlet. Si había densidad en los extremos, la proyección inicial puede
+reducir la norma en esa cantidad. Una vez iniciada la evolución, la norma
+puede mantenerse constante aunque las paredes devuelvan parte de la onda a
+la región de interacción. Para detectar ese efecto hay que variar el dominio.
 
 ** Lectura de las figuras
 
 - *Mapa espacio-temporal:* la traza diagonal indica propagación; la aparición
   de una rama reflejada y otra transmitida señala la interacción con el
   potencial.
-- *Curvas \(R(t)\), \(T(t)\):* deben estabilizarse cuando el paquete se aleja de
-  la región de dispersión.
+- *Poblaciones espaciales:* compruebe su estabilidad y repita con un dominio
+  mayor para distinguir ondas salientes de retornos de las paredes.
 - *Barridos:* permiten identificar umbrales y oscilaciones resonantes en la red.
 - *Convergencia:* una recta de pendiente constante en escala logarítmica indica
   comportamiento asintótico.
@@ -807,15 +831,15 @@ la correspondencia.
   - =convergenciatemporal.pdf=: error frente a \(\Delta t\).
 - =barrier=:
   - =barrera_de_potencial_ev_temporal.pdf=: evolución con barrera.
-  - =reflection_transmission.pdf=: \(R(t)\), \(T(t)\) y \(R+T\).
+  - =reflection_transmission.pdf=: poblaciones espaciales y balance.
   - =barrera_animacion.gif=: animación opcional de cuatro paneles.
 - =barrier_height_sweep=:
-  - =barrido_altura_barrera.pdf=: \(R,T\) frente a \(V_0\).
+  - =barrido_altura_barrera.pdf=: poblaciones finales frente a \(V_0\).
 - =barrier_width_sweep=:
-  - =barrido_anchura_barrera.pdf=: \(R,T\) frente a la anchura.
+  - =barrido_anchura_barrera.pdf=: poblaciones finales frente a la anchura.
 - =lattice=:
   - =red_de_barreras_ev_temporal.pdf=: evolución en la red.
-  - =reflection_transmission.pdf=: \(R(t)\), \(T(t)\) y \(R+T\).
+  - =reflection_transmission.pdf=: poblaciones espaciales y balance.
   - =red_barreras_animacion.gif=: animación opcional de la red.
 
 ** Galería de resultados
@@ -956,18 +980,39 @@ numéricos. Las mejoras pendientes se concentran en la unificación de la gesti�
 de rutas de salida, la eliminación de duplicaciones y la incorporación de tests
 automáticos.
 
-* Apéndice: contrato de resultados
+* Apéndice: contrato de resultados y reproducción
 
 - =free=: =x=, =t=, =V=, =psi_analytical=, =psi_numerical=,
-  =probability=, =normalization=, =analysis=, =spatial_convergence=,
+  =probability=, =normalization=, =analysis=, =spatial_convergence= y
   =temporal_convergence=.
-- =barrier=: =x=, =t=, =V=, =psi=, =probability=, =normalization=, =R=,
-  =T=, =R_t=, =T_t=, =x1=, =x2=, =V0=.
-- =barrier_height_sweep=: =V0=, =R=, =T=, =R_plus_T=.
-- =barrier_width_sweep=: =width=, =R=, =T=, =R_plus_T=, =normalization=,
-  =V0=.
-- =lattice=: =x=, =t=, =V=, =psi=, =probability=, =normalization=, =R=,
-  =T=, =R_t=, =T_t=, =x1=, =x2=, =V0=, =n_obstacles=, =gap=.
+- =barrier=, =lattice= y =dirac=: =x=, =t=, =V=, =psi=, =probability=,
+  =P_left=, =P_region=, =P_right=, =P_total=, =normalization= (alias de
+  =P_total=), =balance_error=, =balance_ok=, =incident_side=, =intervals=,
+  =x1=, =x2=, =V0=, =scattering_status= (=conditional= o =spatial_only=)
+  y las claves condicionales =R=, =T=, =R_t= y =T_t=.
+  =lattice= añade =n_obstacles= y =gap=. =dirac= añade =x0= ajustado.
+- Los barridos devuelven las poblaciones y la norma finales para cada
+  altura o anchura y conservan =R=, =T= y =R_plus_T= como candidatos.
+- Los ficheros mantienen =x=, =t= y =probability=. Los estudios de dispersión
+  guardan además =interaction_x1= y =interaction_x2= como metadatos. NPZ
+  incluye las cuatro series de poblaciones y norma sin repetirlas por nodo.
 
-Las funciones de animación consumen directamente estos diccionarios; cualquier
-cambio en las claves debe reflejarse en =animations.py= y en este apéndice.
+Pruebas automatizadas desde la raíz del proyecto:
+
+#+begin_src sh
+PYTHONPATH=src python -B -m unittest discover -s tests -v
+#+end_src
+
+Caso de referencia de diez barreras:
+
+#+begin_src sh
+python src/main.py lattice --packets 2 --x0 -15 15 --k0 2 --sigma 1 \
+    --tf 20 --xmin -40 --xmax 90 --dx 0.05 --dt 0.01 \
+    --V0 1 --x1 -0.5 --x2 0.5 --n-barriers 10 --gap 1 --save-data referencia.npz
+#+end_src
+
+El paquete de \(x=15\) comienza dentro de la red \([-0.5,18.5]\). En
+\(t=20\) se obtienen \(P_{\rm left}=0.554786\),
+\(P_{\rm region}=0.179356\) y \(P_{\rm right}=0.265858\), con norma
+\(1.000000\). La salida anterior etiquetaba los exteriores como
+\(R=0.554438\) y \(T=0.265664\), y omitía los trapecios junto a los cortes.

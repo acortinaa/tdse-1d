@@ -1,3 +1,5 @@
+from math import erfc, sqrt
+
 import numpy as np
 
 from config import Parameters
@@ -5,17 +7,18 @@ from config import Parameters
 from initial_conditions import (
     build_gaussian_packets,
     build_initial_state,
+    gaussian_packet,
     resolve_packet_positions,
 )
 from wave_packet import wave_packet_superposition
 from crank_nicolson import crank_nicolson
-from potentials import rectangular_barrier, delta_dirac, barrier_lattice
+from potentials import delta_dirac, dirac_position, lattice_intervals, sample_rectangles
 from numerical_analysis import numerical_analysis_cranknicolson
 from analysis import (
     wavepacket_moments,
     probability_density,
     normalization,
-    reflection_transmission_over_time,
+    spatial_populations,
 )
 
 from plotting import (
@@ -41,46 +44,153 @@ def _packet_positions(params: Parameters) -> tuple[float, ...]:
     )
 
 
-def _build_initial_state(
-    x: np.ndarray,
-    params: Parameters,
-) -> np.ndarray:
-    """Construye la superposición normalizada de todos los paquetes."""
+def _configured_packets(params):
+    wave = params.wave_packet
+    return build_gaussian_packets(_packet_positions(params), wave.k0, wave.sigma)
 
-    wave_packet_params = params.wave_packet
 
-    # Llamamos a la función del módulo initial_conditions para construir a
-    # partir de las posiciones y los parámetros los paquetes de onda asociados
-    packets = build_gaussian_packets(
-        _packet_positions(params),
-        wave_packet_params.k0,
-        wave_packet_params.sigma,
+def _simulation_grid(params):
+    grid = params.grid
+    if not np.all(np.isfinite([grid.xmin, grid.xmax, grid.tf, grid.dx_target, grid.dt_target])):
+        raise ValueError("Los parámetros de malla deben ser finitos.")
+    if grid.xmin >= grid.xmax or min(grid.tf, grid.dx_target, grid.dt_target) <= 0:
+        raise ValueError("El dominio debe estar ordenado y tf, dx y dt deben ser positivos.")
+    if grid.nx < 3:
+        raise ValueError("La malla necesita al menos un nodo espacial interior.")
+    return np.linspace(grid.xmin, grid.xmax, grid.nx), np.linspace(0, grid.tf, grid.nt)
+
+
+# Umbral para advertir de contaminación inicial, no de fin de dispersión.
+INITIAL_TAIL_TOLERANCE = 1e-3
+
+
+def _initial_incidence(x, packets, x1, x2):
+    """Diagnostica la preparación; no certifica el estado final."""
+    sides = []
+    notices = []
+    compatible = True
+
+    for i, packet in enumerate(packets, 1):
+        center, k0, sigma = packet.center[0], packet.k0[0], packet.sigma[0]
+        left, middle, right = spatial_populations(
+            x, probability_density(gaussian_packet((x,), packet)), x1, x2,
+        )
+        if center < x1:
+            side, incoming, opposite = "left", k0 > 0, right
+        elif center > x2:
+            side, incoming, opposite = "right", k0 < 0, left
+        else:
+            side, incoming, opposite = None, False, 0.0
+            notices.append(f"El paquete {i} está inicialmente centrado dentro de la región.")
+
+        if side and incoming:
+            sides.append(side)
+        elif side:
+            reason = "se aleja del potencial" if k0 else "no tiene momento central incidente"
+            notices.append(f"El paquete {i} {reason}.")
+        compatible = compatible and incoming
+
+        if middle + opposite > INITIAL_TAIL_TOLERANCE:
+            compatible = False
+            fraction = f"El paquete {i} tiene inicialmente {middle:.2%} dentro de la región"
+            if side:
+                fraction += f" y {opposite:.2%} en el exterior opuesto"
+            notices.append(fraction + ".")
+        wrong_momentum = 0.5 * erfc(sqrt(2) * abs(k0) * sigma)
+        if incoming and wrong_momentum > INITIAL_TAIL_TOLERANCE:
+            compatible = False
+            notices.append(f"El paquete {i} tiene un {wrong_momentum:.2%} de momento contraincidente.")
+        outside = 0.5 * (
+            erfc((center - x[0]) / (sqrt(2) * sigma))
+            + erfc((x[-1] - center) / (sqrt(2) * sigma))
+        )
+        if outside > INITIAL_TAIL_TOLERANCE:
+            compatible = False
+            notices.append(f"El dominio recorta un {outside:.2%} del paquete inicial {i}.")
+
+    if set(sides) == {"left", "right"}:
+        notices.append("Hay incidencia desde ambos lados en una superposición coherente.")
+    if len(packets) > 1:
+        notices.append("Las poblaciones corresponden al estado combinado de varios paquetes.")
+
+    clearance = max(x[1] - x[0], max(packet.sigma[0] for packet in packets))
+    if min(x1 - x[0], x[-1] - x2) <= clearance:
+        compatible = False
+        notices.append(
+            "La distancia a una pared es como máximo una anchura inicial del paquete "
+            "o un paso de malla. "
+            "Las reflexiones de contorno pueden solaparse con la dispersión."
+        )
+
+    side = sides[0] if compatible and len(packets) == 1 else None
+    return side, notices
+
+
+def _scattering_observables(x, psi, x1, x2, incidence_side, probability=None):
+    """Calcula poblaciones y estimaciones de R y T condicionadas a la separación."""
+    if probability is None:
+        probability = probability_density(psi)
+    left, region, right = spatial_populations(x, probability, x1, x2)
+    total = normalization(x, psi, probability=probability)
+    balance_error = float(np.max(np.abs(left + region + right - total)))
+    if incidence_side == "left":
+        R_t, T_t = left, right
+    elif incidence_side == "right":
+        R_t, T_t = right, left
+    else:
+        R_t = T_t = None
+    return {
+        "P_left": left,
+        "P_region": region,
+        "P_right": right,
+        "P_total": total,
+        "normalization": total,
+        "balance_error": balance_error,
+        "balance_ok": bool(np.allclose(left + region + right, total, rtol=1e-12, atol=1e-14)),
+        "incident_side": incidence_side,
+        "scattering_status": "conditional" if incidence_side else "spatial_only",
+        # Claves históricas: candidatos condicionales, no coeficientes certificados.
+        "R_t": R_t,
+        "T_t": T_t,
+        "R": float(R_t[-1]) if R_t is not None else None,
+        "T": float(T_t[-1]) if T_t is not None else None,
+    }
+
+
+def _print_incidence(incidence_side, notices):
+    for notice in notices:
+        print(f"AVISO: {notice}")
+    if incidence_side is None:
+        print("AVISO: esta preparación no permite identificar las poblaciones con R y T convencionales.")
+    else:
+        reflected, transmitted = (
+            ("izquierda", "derecha") if incidence_side == "left" else ("derecha", "izquierda")
+        )
+        print(
+            f"Incidencia desde la {reflected}: R se estimaría en la {reflected}"
+            f" y T en la {transmitted}."
+        )
+        print(
+            "AVISO: verifique que la dispersión ha terminado y que no hay retorno de las paredes "
+            "variando el tiempo y el dominio antes de interpretar estas poblaciones como R y T."
+        )
+
+
+def _print_populations(result, prefix=""):
+    left, region, right, total = (
+        result[key][-1] for key in ("P_left", "P_region", "P_right", "P_total")
     )
-
-    return build_initial_state(
-        coords=(x,),
-        packets=packets,
+    print(
+        f"{prefix}P izquierda = {left:.6f} | P región = {region:.6f} | "
+        f"P derecha = {right:.6f} | P total = {total:.6f}"
     )
+    if not result["balance_ok"]:
+        print(f"AVISO: el balance difiere de la norma en hasta {result['balance_error']:.3e}.")
 
 
-### CASOS DE ESTUDIO ###
 # CASO 1: Partícula libre
-def run_free_particle_study(
-    params: Parameters,
-):
-
-    x = np.linspace(
-        params.grid.xmin,
-        params.grid.xmax,
-        params.grid.nx,
-    )
-
-    t = np.linspace(
-        0,
-        params.grid.tf,
-        params.grid.nt,
-    )
-
+def run_free_particle_study(params: Parameters):
+    x, t = _simulation_grid(params)
     positions = _packet_positions(params)
 
     # Solución analítica de la superposición
@@ -187,502 +297,125 @@ def run_free_particle_study(
     }
 
 
-# CASO 2: Barrera simple
-def run_barrier_study(
-    params: Parameters,
-):
+def _run_scattering_study(params, case_name, *, n_obstacles=1, gap=0.0):
+    x, t = _simulation_grid(params)
+    barrier = params.barrier
+    if case_name == "dirac":
+        position = dirac_position(x, barrier.x1)
+        intervals = ((position, position),)
+        V = delta_dirac(x, barrier.V0, position)
+        if position != barrier.x1:
+            print(f"AVISO: posición de Dirac ajustada al nodo interior más cercano: {position}")
+    else:
+        intervals = lattice_intervals(barrier.x1, barrier.x2, n_obstacles, gap)
+        V = sample_rectangles(x, barrier.V0, intervals)
 
-    x = np.linspace(
-        params.grid.xmin,
-        params.grid.xmax,
-        params.grid.nx,
+    x1, x2 = intervals[0][0], intervals[-1][1]
+    packets = _configured_packets(params)
+    incidence_side, notices = _initial_incidence(x, packets, x1, x2)
+    _print_incidence(incidence_side, notices)
+    psi0 = build_initial_state((x,), packets)
+    psi = crank_nicolson(x, t, psi0, V)
+    probability = probability_density(psi)
+    result = _scattering_observables(x, psi, x1, x2, incidence_side, probability)
+    result.update(
+        x=x, t=t, V=V, psi=psi, probability=probability,
+        x1=x1, x2=x2, intervals=intervals, V0=barrier.V0,
     )
 
-    t = np.linspace(
-        0,
-        params.grid.tf,
-        params.grid.nt,
-    )
+    print(f"Región de interacción = [{x1:g}, {x2:g}]")
+    _print_populations(result)
+    print(f"Máxima diferencia entre balance y norma: {result['balance_error']:.3e}")
 
-    # Generamos el potencial
-    V = rectangular_barrier(
-        x,
-        params.barrier.V0,
-        params.barrier.x1,
-        params.barrier.x2,
-    )
-
-    # Generamos la superposición inicial de paquetes
-    psi0 = _build_initial_state(x, params)
-
-    # Crank-Nicolson
-    psi = crank_nicolson(
-        x,
-        t,
-        psi0,
-        V,
-    )
-
-    # Calculamos la probabilidad
-    probability = probability_density(
-        psi,
-    )
-
-    # Comprobamos la normalización
-    norm = normalization(
-        x,
-        psi,
-        probability=probability,
-    )
-
-    # Calculamos reflexión y transmisión durante toda la evolución
-    R_t, T_t = reflection_transmission_over_time(
-        x,
-        t,
-        psi,
-        params.barrier.x1,
-        params.barrier.x2,
-        probability=probability,
-    )
-    R = float(R_t[-1])
-    T = float(T_t[-1])
-
-    # Probabilidad dentro de la región de la barrera
-    middle = (x >= params.barrier.x1) & (x <= params.barrier.x2)
-
-    P_middle = np.trapezoid(
-        probability[-1, middle],
-        x[middle],
-    )
-
-    print(f"Normalización final: {norm[-1]:.6f}")
-    print(f"R = {R:.6f}")
-    print(f"T = {T:.6f}")
-    print(f"Región de la barrera = [{params.barrier.x1}, {params.barrier.x2}]")
-    print(f"  +--> P en la región de la barrera = {P_middle:.6f}")
-    print(f"R + T = {R + T:.6f}")
-    print(f"R + T + P_middle = {R + T + P_middle:.6f}")
-
-    plot_space_time(
-        x,
-        t,
-        probability,
-        [params.barrier.x1],
-        [params.barrier.x2],
-        study_case="barrier",
-    )
-
+    starts, ends = zip(*intervals)
+    plot_space_time(x, t, probability, starts, ends, study_case=case_name)
     plot_reflection_transmission(
-        t,
-        R_t,
-        T_t,
+        t, result["P_left"], result["P_right"],
+        P_region=result["P_region"], P_total=result["P_total"],
     )
+    return result
 
-    return {
-        "x": x,
-        "t": t,
-        "V": V,
-        "psi": psi,
-        "probability": probability,
-        "normalization": norm,
-        "R": R,
-        "T": T,
-        "R_t": R_t,
-        "T_t": T_t,
-        "x1": params.barrier.x1,
-        "x2": params.barrier.x2,
-        "V0": params.barrier.V0,
+
+def run_barrier_study(params: Parameters):
+    return _run_scattering_study(params, "barrier")
+
+
+def run_barrier_lattice_study(params: Parameters):
+    result = _run_scattering_study(
+        params, "lattice", n_obstacles=params.lattice.n_obstacles, gap=params.lattice.gap,
+    )
+    result.update(n_obstacles=params.lattice.n_obstacles, gap=params.lattice.gap)
+    return result
+
+
+def run_dirac_study(params: Parameters):
+    result = _run_scattering_study(params, "dirac")
+    result["x0"] = result["x1"]
+    return result
+
+
+def _run_barrier_sweep(params, cases, labels):
+    x, t = _simulation_grid(params)
+    packets = _configured_packets(params)
+    psi0 = build_initial_state((x,), packets)
+    rows = []
+    reported = set()
+    for (V0, x1, x2), label in zip(cases, labels):
+        intervals = lattice_intervals(x1, x2, 1, 0.0)
+        V = sample_rectangles(x, V0, intervals)
+        x1, x2 = intervals[0]
+        incidence_side, notices = _initial_incidence(x, packets, x1, x2)
+        diagnosis = (incidence_side, tuple(notices))
+        if diagnosis not in reported:
+            _print_incidence(incidence_side, notices)
+            reported.add(diagnosis)
+
+        psi_final = crank_nicolson(x, t, psi0, V)[-1:].copy()
+        row = _scattering_observables(x, psi_final, x1, x2, incidence_side)
+        _print_populations(row, prefix=f"{label} | ")
+        rows.append(row)
+
+    result = {
+        key: np.array([row[key][-1] for row in rows])
+        for key in ("P_left", "P_region", "P_right", "P_total", "normalization")
     }
+    for key in ("R", "T"):
+        result[key] = np.array([np.nan if row[key] is None else row[key] for row in rows])
+    result["R_plus_T"] = result["R"] + result["T"]
+    return result
 
-# CASO 3: Barrido por altura
-def run_barrier_height_sweep(
-    params: Parameters,
-):
 
-    x = np.linspace(
-        params.grid.xmin,
-        params.grid.xmax,
-        params.grid.nx,
+def run_barrier_height_sweep(params: Parameters):
+    barrier = params.barrier
+    values = np.array([0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0])
+    result = _run_barrier_sweep(
+        params, ((V0, barrier.x1, barrier.x2) for V0 in values),
+        (f"V0 = {V0:.2f}" for V0 in values),
     )
-
-    t = np.linspace(
-        0,
-        params.grid.tf,
-        params.grid.nt,
-    )
-
-    # Generamos la superposición inicial de paquetes
-    psi0 = _build_initial_state(x, params)
-
-    # Valores de la altura de la barrera
-    V0_values = np.array([0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0])
-
-    R_values = []
-    T_values = []
-
-    for V0 in V0_values:
-        # Generamos el potencial
-        V = rectangular_barrier(
-            x,
-            V0,
-            params.barrier.x1,
-            params.barrier.x2,
-        )
-
-        # Crank-Nicolson
-        psi = crank_nicolson(
-            x,
-            t,
-            psi0,
-            V,
-        )
-
-        # Calculamos reflexión y transmisión en el instante final
-        R_t, T_t = reflection_transmission_over_time(
-            x,
-            t[-1:],
-            psi[-1:],
-            params.barrier.x1,
-            params.barrier.x2,
-        )
-        R = float(R_t[-1])
-        T = float(T_t[-1])
-
-        R_values.append(R)
-        T_values.append(T)
-
-        print(f"V0 = {V0:4.1f} | R = {R:.6f} | T = {T:.6f} | R + T = {R + T:.6f}")
-
-        # Liberamos la memoria antes de la siguiente simulación
-        del psi
-
-    R_values = np.asarray(R_values)
-    T_values = np.asarray(T_values)
-
-    # Representamos los resultados
     plot_barrier_height_sweep(
-        V0_values,
-        R_values,
-        T_values,
-        E0=params.wave_packet.k0**2 / 2,
+        values, result["P_left"], result["P_right"], E0=params.wave_packet.k0**2 / 2,
+        P_region=result["P_region"], P_total=result["P_total"],
     )
-
-    return {
-        "V0": V0_values,
-        "R": R_values,
-        "T": T_values,
-        "R_plus_T": R_values + T_values,
-    }
+    result["V0"] = values
+    return result
 
 
-# CASO 4: Barrido por anchura
-def run_barrier_width_sweep(
-    params: Parameters,
-):
-
-    x = np.linspace(
-        params.grid.xmin,
-        params.grid.xmax,
-        params.grid.nx,
+def run_barrier_width_sweep(params: Parameters):
+    barrier = params.barrier
+    values = np.array([0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 2.5, 3.0])
+    # Comprobamos también la geometría base antes de variar su anchura.
+    lattice_intervals(barrier.x1, barrier.x2, 1, 0.0)
+    center = (barrier.x1 + barrier.x2) / 2
+    result = _run_barrier_sweep(
+        params, ((barrier.V0, center - width / 2, center + width / 2) for width in values),
+        (f"Anchura = {width:.2f}" for width in values),
     )
-
-    t = np.linspace(
-        0,
-        params.grid.tf,
-        params.grid.nt,
-    )
-
-    # Generamos la superposición inicial de paquetes
-    psi0 = _build_initial_state(x, params)
-
-    # Anchuras de la barrera
-    width_values = np.array([0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 2.5, 3.0])
-
-    # Mantenemos fijo el centro de la barrera
-    barrier_center = (params.barrier.x1 + params.barrier.x2) / 2
-
-    V0 = params.barrier.V0
-
-    R_values = []
-    T_values = []
-    norm_values = []
-
-    for width in width_values:
-        x1 = barrier_center - width / 2
-        x2 = barrier_center + width / 2
-
-        # Generamos el potencial
-        V = rectangular_barrier(
-            x,
-            V0,
-            x1,
-            x2,
-        )
-
-        # Crank-Nicolson
-        psi = crank_nicolson(
-            x,
-            t,
-            psi0,
-            V,
-        )
-
-        # Calculamos reflexión y transmisión en el instante final
-        R_t, T_t = reflection_transmission_over_time(
-            x,
-            t[-1:],
-            psi[-1:],
-            x1,
-            x2,
-        )
-        R = float(R_t[-1])
-        T = float(T_t[-1])
-
-        # Comprobamos la normalización final
-        norm_final = np.trapezoid(
-            np.abs(psi[-1]) ** 2,
-            x,
-        )
-
-        R_values.append(R)
-        T_values.append(T)
-        norm_values.append(norm_final)
-
-        print(
-            f"Anchura = {width:.2f} | "
-            f"R = {R:.6f} | "
-            f"T = {T:.6f} | "
-            f"R + T = {R + T:.6f} | "
-            f"N = {norm_final:.6f}"
-        )
-
-        # Liberamos la memoria antes de la siguiente simulación
-        del psi
-
-    R_values = np.asarray(R_values)
-    T_values = np.asarray(T_values)
-
     plot_barrier_width_sweep(
-        width_values,
-        R_values,
-        T_values,
-        V0,
+        values, result["P_left"], result["P_right"], barrier.V0,
+        P_region=result["P_region"], P_total=result["P_total"],
     )
-
-    return {
-        "width": width_values,
-        "R": R_values,
-        "T": T_values,
-        "R_plus_T": R_values + T_values,
-        "normalization": np.asarray(norm_values),
-        "V0": V0,
-    }
-
-
-# CASO 5: Red de barreras
-def run_barrier_lattice_study(
-    params: Parameters,
-):
-
-    x = np.linspace(
-        params.grid.xmin,
-        params.grid.xmax,
-        params.grid.nx,
-    )
-
-    t = np.linspace(
-        0,
-        params.grid.tf,
-        params.grid.nt,
-    )
-
-    barrier_width = params.barrier.x2 - params.barrier.x1
-
-    period = barrier_width + params.lattice.gap
-
-    x1_list = [
-        params.barrier.x1 + i * period for i in range(params.lattice.n_obstacles)
-    ]
-    x2_list = [x1 + barrier_width for x1 in x1_list]
-
-    # Generamos el potencial
-    V = barrier_lattice(
-        x=x,
-        V0=params.barrier.V0,
-        x1=params.barrier.x1,
-        x2=params.barrier.x2,
-        n_obstacles=params.lattice.n_obstacles,
-        gap=params.lattice.gap,
-    )
-
-    # Generamos la superposición inicial de paquetes
-    psi0 = _build_initial_state(x, params)
-
-    # Crank-Nicolson
-    psi = crank_nicolson(
-        x,
-        t,
-        psi0,
-        V,
-    )
-
-    # Calculamos la probabilidad
-    probability = probability_density(
-        psi,
-    )
-
-    # Comprobamos la normalización
-    norm = normalization(
-        x,
-        psi,
-        probability=probability,
-    )
-
-    # Límites exteriores de la red de barreras
-    x1_first = x1_list[0]
-    x2_last = x2_list[-1]
-
-    # Calculamos reflexión y transmisión durante toda la evolución
-    R_t, T_t = reflection_transmission_over_time(
-        x,
-        t,
-        psi,
-        x1=x1_first,
-        x2=x2_last,
-        probability=probability,
-    )
-    R = float(R_t[-1])
-    T = float(T_t[-1])
-
-    print(f"Normalización final: {norm[-1]:.6f}")
-    print(f"R = {R:.6f}")
-    print(f"T = {T:.6f}")
-    print(f"R + T = {R + T:.6f}")
-
-    plot_space_time(x, t, probability, x1_list, x2_list, study_case="lattice")
-
-    plot_reflection_transmission(
-        t,
-        R_t,
-        T_t,
-    )
-
-    return {
-        "x": x,
-        "t": t,
-        "V": V,
-        "psi": psi,
-        "probability": probability,
-        "normalization": norm,
-        "R": R,
-        "T": T,
-        "R_t": R_t,
-        "T_t": T_t,
-        "x1": x1_first,
-        "x2": x2_last,
-        "V0": params.barrier.V0,
-        "n_obstacles": params.lattice.n_obstacles,
-        "gap": params.lattice.gap,
-    }
-
-
-# CASO 6: Potencial de Dirac único
-def run_dirac_study(
-    params: Parameters,
-):
-
-    x = np.linspace(
-        params.grid.xmin,
-        params.grid.xmax,
-        params.grid.nx,
-    )
-
-    t = np.linspace(
-        0,
-        params.grid.tf,
-        params.grid.nt,
-    )
-
-    x0 = params.barrier.x1
-
-    # delta_dirac requiere que x0 coincida exactamente con un punto de la malla.
-    if not np.any(np.isclose(x, x0)):
-        x0 = float(x[np.argmin(np.abs(x - x0))])
-        print(f"AVISO: posición de Dirac ajustada al punto de malla más cercano: {x0}")
-
-    V = delta_dirac(
-        x,
-        params.barrier.V0,
-        x0,
-    )
-
-    # Generamos la superposición inicial de paquetes
-    psi0 = _build_initial_state(x, params)
-
-    # Crank-Nicolson
-    psi = crank_nicolson(
-        x,
-        t,
-        psi0,
-        V,
-    )
-
-    probability = probability_density(
-        psi,
-    )
-
-    norm = normalization(
-        x,
-        psi,
-        probability=probability,
-    )
-
-    R_t, T_t = reflection_transmission_over_time(
-        x,
-        t,
-        psi,
-        x0,
-        x0,
-        probability=probability,
-    )
-    R = float(R_t[-1])
-    T = float(T_t[-1])
-
-    print(f"Normalización final: {norm[-1]:.6f}")
-    print(f"R = {R:.6f}")
-    print(f"T = {T:.6f}")
-    print(f"R + T = {R + T:.6f}")
-    print(f"Posición del potencial de Dirac: {x0}")
-
-    plot_space_time(
-        x,
-        t,
-        probability,
-        [],
-        [],
-        study_case="dirac",
-    )
-
-    plot_reflection_transmission(
-        t,
-        R_t,
-        T_t,
-    )
-
-    return {
-        "x": x,
-        "t": t,
-        "V": V,
-        "psi": psi,
-        "probability": probability,
-        "normalization": norm,
-        "R": R,
-        "T": T,
-        "R_t": R_t,
-        "T_t": T_t,
-        "x0": x0,
-        "V0": params.barrier.V0,
-    }
+    result.update(width=values, V0=barrier.V0)
+    return result
 
 
 def run_all_studies(params: Parameters):

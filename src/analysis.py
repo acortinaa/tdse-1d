@@ -58,7 +58,7 @@ def normalization(
     return np.trapezoid(
         probability,
         x,
-        axis=1,
+        axis=-1,
     )
 
 
@@ -90,23 +90,23 @@ def wavepacket_moments(
     norm = np.trapezoid(
         probability,
         x,
-        axis=1,
+        axis=-1,
     )
 
     x_mean = (
         np.trapezoid(
-            probability * x[None, :],
+            probability * x,
             x,
-            axis=1,
+            axis=-1,
         )
         / norm
     )
 
     variance = (
         np.trapezoid(
-            probability * (x[None, :] - x_mean[:, None]) ** 2,
+            probability * (x - np.expand_dims(x_mean, axis=-1)) ** 2,
             x,
-            axis=1,
+            axis=-1,
         )
         / norm
     )
@@ -114,6 +114,43 @@ def wavepacket_moments(
     sigma_x = np.sqrt(np.maximum(variance, 0.0))
 
     return x_mean, sigma_x
+
+
+def spatial_populations(
+    x: np.ndarray,
+    probability: np.ndarray,
+    x1: float,
+    x2: float,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Integra la densidad lineal por tramos a ambos lados y entre los cortes.
+
+    El último eje de probability es el espacial. Cada celda se reparte entre
+    las tres regiones; los puntos de corte tienen medida nula. Si x1 == x2,
+    la región central tiene anchura cero. No se renormaliza la densidad.
+    """
+    x = np.asarray(x, dtype=float)
+    probability = np.asarray(probability)
+    dx = np.diff(x) if x.ndim == 1 else np.array([])
+    if x.size < 2 or not dx.size or not np.all(np.isfinite(x)) or np.any(dx <= 0):
+        raise ValueError("La malla espacial debe ser finita y estrictamente creciente.")
+    if probability.shape[-1:] != x.shape:
+        raise ValueError("El último eje de probability debe coincidir con x.")
+    if not x[0] <= x1 <= x2 <= x[-1]:
+        raise ValueError("Los cortes de integración deben estar ordenados y dentro de la malla.")
+
+    left = np.clip((x1 - x[:-1]) / dx, 0, 1)
+    right = np.clip((x2 - x[:-1]) / dx, 0, 1)
+
+    def integrate(lo, hi):
+        # Integral exacta de la interpolación lineal en la fracción [lo, hi].
+        width = dx * (hi - lo)
+        midpoint = (hi + lo) / 2
+        weights = np.zeros_like(x)
+        weights[:-1] += width * (1 - midpoint)
+        weights[1:] += width * midpoint
+        return np.einsum("...i,i->...", probability, weights)
+
+    return integrate(0, left), integrate(left, right), integrate(right, 1)
 
 
 def reflection_transmission_over_time(
@@ -124,49 +161,15 @@ def reflection_transmission_over_time(
     x2: float,
     probability: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Calcula reflexión y transmisión en cada instante temporal.
+    """Devuelve las poblaciones izquierda y derecha (interfaz histórica).
 
-    Parameters
-    ----------
-    x : np.ndarray
-        Coordenadas espaciales.
-    t : np.ndarray
-        Instantes temporales asociados a la evolución. No interviene en el
-        cálculo, ya que la densidad de probabilidad ya incluye ese eje.
-    psi : np.ndarray
-        Función de onda con forma ``(nt, nx)``.
-    x1 : float
-        Límite izquierdo de la región de potencial.
-    x2 : float
-        Límite derecho de la región de potencial.
-    probability : np.ndarray, optional
-        Densidad de probabilidad ya calculada. Si es ``None`` se obtiene a
-        partir de ``psi``.
-
-    Returns
-    -------
-    R : np.ndarray
-        Coeficiente de reflexión en cada instante temporal.
-    T : np.ndarray
-        Coeficiente de transmisión en cada instante temporal.
+    La firma se conserva. El argumento t no interviene en la integración.
+    Para interpretar las poblaciones como R y T se necesita conocer el lado
+    de incidencia y verificar que las ondas salientes estén separadas.
     """
 
     if probability is None:
         probability = probability_density(psi)
 
-    mask_left = x < x1
-    mask_right = x > x2
-
-    R_t = np.trapezoid(
-        probability[:, mask_left],
-        x[mask_left],
-        axis=1,
-    )
-
-    T_t = np.trapezoid(
-        probability[:, mask_right],
-        x[mask_right],
-        axis=1,
-    )
-
-    return R_t, T_t
+    left, _, right = spatial_populations(x, probability, x1, x2)
+    return left, right

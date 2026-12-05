@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 
 # Lanza un lote de simulaciones variando paquetes y potenciales.
-# Cada ejecución crea figures/<run-id>/results_<run-id>.csv.
+# Cada ejecución crea results/<run-id>/results_<run-id>.csv.
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
-$PYTHON_BIN="python3"
+PYTHON_BIN="${PYTHON_BIN:-python3}"
 
 BATCH_ID="$(date +%Y%m%d_%H%M%S)_$$"
 

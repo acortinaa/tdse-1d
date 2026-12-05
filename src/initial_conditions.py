@@ -17,6 +17,9 @@ class GaussianPacket:
         if not self.center or not (len(self.center) == len(self.k0) == len(self.sigma)):
             raise ValueError("center, k0 y sigma deben tener la misma dimensión.")
 
+        if not np.all(np.isfinite([self.center, self.k0, self.sigma])):
+            raise ValueError("Las posiciones, momentos y anchuras deben ser finitos.")
+
         if any(s <= 0 for s in self.sigma):
             raise ValueError("Las anchuras sigma deben ser positivas.")
 

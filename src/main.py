@@ -33,12 +33,15 @@ def main():
     parser.add_argument(
         "--save-data",
         "--save_data",
+        "--save-results",
+        "--save_results",
         dest="save_data",
         type=str,
         default=None,
         metavar="ARCHIVO",
         help=(
-            "Guarda x, t y |psi|^2 en ARCHIVO. Formatos: .npz (comprimido), "
+            "Guarda x, t y |psi|^2 en ARCHIVO; NPZ incluye las poblaciones si existen. "
+            "Formatos: .npz (comprimido), "
             ".csv, .csv.gz, .txt, .dat o .xyz. Por defecto no se guardan datos."
         ),
     )
@@ -398,7 +401,10 @@ def main():
 
     start_time_simulation = time.time()
 
-    results = studies[args.study](params)
+    try:
+        results = studies[args.study](params)
+    except ValueError as error:
+        parser.error(str(error))
 
     if args.save_data is not None:
         save_results(
