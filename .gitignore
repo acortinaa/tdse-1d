@@ -54,3 +54,6 @@ venv/
 /mem_tex/*.run.xml
 /mem_tex/*.synctex.gz
 /mem_tex/*.toc
+/mem_tex/*.org
+
+/apuntes/

@@ -32,7 +32,7 @@ from plotting import (
 
 # Funciones auxiliares privadas para la obtención de datos a través de parámetros y la construcción del estado inicial
 def _packet_positions(params: Parameters) -> tuple[float, ...]:
-    """Obtiene las posiciones iniciales de los paquetes configurados."""
+    """ Obtiene las posiciones iniciales de los paquetes configurados. """
 
     wave_packet_params = params.wave_packet
 
@@ -45,11 +45,19 @@ def _packet_positions(params: Parameters) -> tuple[float, ...]:
 
 
 def _configured_packets(params):
+    """ Construye a partir de los parámetros propios de los paquetes de ondas
+    indicados a través de la función build_gaussian_packets.
+    """
     wave = params.wave_packet
     return build_gaussian_packets(_packet_positions(params), wave.k0, wave.sigma)
 
 
 def _simulation_grid(params):
+    """ Construye a partir de los parámetros de config.py o dados por argparse
+    el mallado de puntos equiespaciados. Crea dos vectores uniformemente
+    espaciados de xmin a xmax y de tmin a tmax, con pasos de nx y nt dados por
+    los parámetros.
+    """
     grid = params.grid
     if not np.all(np.isfinite([grid.xmin, grid.xmax, grid.tf, grid.dx_target, grid.dt_target])):
         raise ValueError("Los parámetros de malla deben ser finitos.")
