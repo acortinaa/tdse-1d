@@ -212,14 +212,13 @@ def plot_reflection_transmission(
     P_total: np.ndarray | None = None,
 ) -> None:
     """Representa poblaciones espaciales. R y T son los argumentos históricos."""
-    fig, ax = plt.subplots()
+    fig, ax = plt.subplots(figsize=(5.2, 2.65), layout="constrained")
     _plot_populations(ax, t, R, T, P_region)
     _plot_balance(ax, t, R, T, P_region, P_total)
     ax.set_xlabel("$t$")
-    ax.set_title("Poblaciones espaciales")
-    ax.legend(loc="best")
+    fig.suptitle("Poblaciones espaciales")
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.02), ncol=3)
 
-    fig.tight_layout()
     _save_figure(fig, FILENAMES["reflection_transmission"])
     plt.close(fig)
 

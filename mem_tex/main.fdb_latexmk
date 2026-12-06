@@ -1,23 +1,22 @@
 # Fdb version 4
-["biber main"] 1793966956.19424 "main.bcf" "main.bbl" "main" 1796488803.95463 0
-  "main.bcf" 1796488803.63034 108150 802f4062e64e063cc591341c9b19328a "pdflatex"
+["biber main"] 1793966956.19424 "main.bcf" "main.bbl" "main" 1796573776.52773 0
+  "main.bcf" 1796573776.1894 108150 802f4062e64e063cc591341c9b19328a "pdflatex"
   (generated)
   "main.bbl"
   "main.blg"
   (rewritten before read)
-["pdflatex"] 1796488800.06313 "/home/alvaro/SharedFiles/master_supercomputacion/herramientas_cientificas/trabajo_final/mem_tex/main.tex" "main.pdf" "main" 1796488803.95534 0
+["pdflatex"] 1796573772.52057 "main.tex" "main.pdf" "main" 1796573776.5285 0
   "../results/barrido_altura_barrera.pdf" 1792233086.69033 171691 27e3e76f7ec511cf3681b291dfa8c953 ""
   "../results/barrido_anchura_barrera.pdf" 1792233996.07854 202039 c744569f23a05a01b27a3f3c7f1bc999 ""
   "../results/comparacion_lote.pdf" 1795602498.40631 1331783 c7c2001fd226dbc300538bb99046e205 ""
   "../results/comparativesigmavalues.pdf" 1792230621.78855 177088 c267b70fdb47d97f7d1c234fadc7c2c4 ""
   "../results/convergenciaespacial.pdf" 1792230636.69691 195578 259e3e80e1484553126d4b5817ab4b6a ""
   "../results/convergenciatemporal.pdf" 1792230637.01491 195707 267461468700140658d086b2a3fbcba8 ""
+  "../results/memoria_barrera_v0_2/barrera_de_potencial_ev_temporal.pdf" 1796573377.53028 278311 36c4e598e415a859b37bfecf2fae1db2 ""
+  "../results/memoria_barrera_v0_2/reflection_transmission.pdf" 1796573379.70439 135557 c2315922544b33a4c9812f3ca483c7b3 ""
   "../results/particula_libre_ev_temporal.pdf" 1792230637.76093 254371 dfa21b76739e616d3d1c2bb83a894346 ""
   "../results/red_de_barreras_ev_temporal.pdf" 1792773192.70119 362854 bd29e1736b856486eb7a3eea154d18cd ""
   "../results/reflection_transmission.pdf" 1792773193.0152 169917 eb2e042c4d82920cafdf906414930f40 ""
-  "/home/alvaro/SharedFiles/master_supercomputacion/herramientas_cientificas/trabajo_final/mem_tex/main.tex" 1796488799.50917 36388 c06e1f47c567b9e4009795c523a18e92 ""
-  "/home/alvaro/SharedFiles/master_supercomputacion/herramientas_cientificas/trabajo_final/results/25112026_10:40_206419_barrier/barrera_de_potencial_ev_temporal.pdf" 1795599640.13876 278311 ff84ebc3c70ed872fe652ad77e307cdf ""
-  "/home/alvaro/SharedFiles/master_supercomputacion/herramientas_cientificas/trabajo_final/results/25112026_10:40_206419_barrier/reflection_transmission.pdf" 1795599640.44475 169468 b847275ea1fd854acfec5da64ee3fd32 ""
   "/home/alvaro/SharedFiles/master_supercomputacion/herramientas_cientificas/trabajo_final/results/25112026_11:00_708542_dirac/potencial_de_dirac_ev_temporal.pdf" 1795600834.05677 271115 43742b3a03fd3231365833a308bb075d ""
   "/usr/share/texmf-dist/fonts/enc/dvips/base/8r.enc" 1775415801 4850 80dc9bab7f31fb78a000ccfed0e27cab ""
   "/usr/share/texmf-dist/fonts/enc/dvips/cm-super/cm-super-t1.enc" 1775415801 2971 def0b6c1f0b107b3b936def894055589 ""
@@ -316,12 +315,12 @@
   "/usr/share/texmf-dist/web2c/texmf.cnf" 1775415801 43569 fd570f2fa160877d211e859f687312ba ""
   "/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map" 1792668412 5381232 ac2fa53a8f814d112ea18529d34941ef ""
   "/var/lib/texmf/web2c/pdftex/pdflatex.fmt" 1792668404 2349412 689f04db720f70d4b32b166af8e20f96 ""
-  "main.aux" 1796488803.61934 14183 3f3f36b49760b53302ad15b4bf338080 "pdflatex"
+  "main.aux" 1796573776.17873 13656 487b3abe49251c8374d735f728522d42 "pdflatex"
   "main.bbl" 1794764314.67576 466 76d65a242ec496c9b4361af646ff12cb "biber main"
-  "main.out" 1796488803.62834 3606 faf34a9a5b68e60a236affd843cb3f95 "pdflatex"
-  "main.run.xml" 1796488803.6334 2307 531e499b1a7f4d649f9e350d9af93e36 "pdflatex"
-  "main.tex" 1796488799.50917 36388 c06e1f47c567b9e4009795c523a18e92 ""
-  "main.toc" 1796488803.6334 1593 2bfc029f44380f90709bc61e04eaf644 "pdflatex"
+  "main.out" 1796573776.1874 3606 faf34a9a5b68e60a236affd843cb3f95 "pdflatex"
+  "main.run.xml" 1796573776.19283 2307 531e499b1a7f4d649f9e350d9af93e36 "pdflatex"
+  "main.tex" 1796573771.89317 37168 c69a29a748226e9c2f695294d7f8e459 ""
+  "main.toc" 1796573776.19283 1593 7ed6d943920fecb9d7df91655228a4ec "pdflatex"
   "template.cls" 1794764314.69176 2661 186b0300105d005133d8fd3d89f1e443 ""
   (generated)
   "main.aux"
