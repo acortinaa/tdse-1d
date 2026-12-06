@@ -1,4 +1,0 @@
-Quiero que hagas lo siguiente:
-  - Haz que cuando se ejecuta el caso dirac (python main.py dirac) siempre se guarde la figura de reflexión y transmisión como se hace en el caso de barrier.
-  - En la comparación conjunta de varios casos, quiero que en las figuras, el título que actualmente se pone como una única columna se divida en dos columnas sobre los mismos gráficos, dejando más espacio para los propios gráficos. Cuando lo hayas hecho sobre el código, genera de nuevo esas comparaciones y corrige main.tex para que la Figura 12 tenga en cuenta esa nueva comparación. No cambies ninguno de los casos considerados.
-Realiza únicamente estos cambios, con simplicidad ante todo.
