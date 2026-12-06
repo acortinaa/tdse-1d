@@ -13,7 +13,7 @@ PYTHON_BIN="${PYTHON_BIN:-python3}"
 BATCH_ID="$(date +%Y%m%d_%H%M%S)_$$"
 
 # Define el GRID que se quiere emplear
-GRID=(--tf 20 --xmin -40 --xmax 40 --dx 0.5 --dt 0.05)
+GRID=(--tf 20 --xmin -40 --xmax 40 --dx 0.05 --dt 0.01)
 
 # === CASOS === #
 # 1) Una barrera rectangular y un paquete.

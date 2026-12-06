@@ -322,7 +322,7 @@ que en las unidades empleadas coincide con el número de onda central. La ausenc
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\linewidth]{../results/particula_libre_ev_temporal.pdf}
+  \includegraphics[width=\linewidth]{../results/memoria_particula_libre/particula_libre_ev_temporal.pdf}
   \caption{Evolución temporal de la densidad de probabilidad para la partícula libre. La traza diagonal indica propagación con velocidad de grupo \(v_g=k_0\); no aparecen ramas reflejadas en las fronteras del dominio.}
   \label{fig:particula-libre-ev-temporal}
 \end{figure}
@@ -339,7 +339,7 @@ cuya pendiente depende inversamente de la anchura inicial del paquete. Este últ
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.72\linewidth]{../results/comparativesigmavalues.pdf}
+  \includegraphics[width=0.72\linewidth]{../results/memoria_particula_libre/comparativesigmavalues.pdf}
   \caption{Anchura numérica del paquete \(\sigma_x(t)\) frente a la solución analítica \eqref{eq:wavepacket-width}. La coincidencia se mantiene durante toda la evolución representada.}
   \label{fig:particula-libre-width}
 \end{figure}
@@ -360,19 +360,19 @@ Para cuantificar la precisión del método se define el error en norma \(L_2\) e
 \end{equation}
 evaluado sobre la malla espacial. En el estudio de convergencia espacial se mantiene fijo el paso temporal y se varía el número de puntos espaciales, mientras que en el estudio temporal se mantiene fija la malla espacial y se compara con una solución de referencia calculada con una resolución temporal más fina.
 
-Los resultados se presentan en las Figuras~\ref{fig:conv-espacial} y~\ref{fig:conv-temporal}. En escala logarítmica, el error frente a \(\Delta x\) presenta una pendiente \(p\approx 1.94\), mientras que el error frente a \(\Delta t\) presenta \(p\approx 2.12\). Ambos valores son compatibles con un orden de convergencia próximo a dos. El orden espacial ligeramente inferior a dos se explica por la contribución del error temporal fijo y por la representación de las fronteras; el orden temporal ligeramente superior a dos es consistente con el régimen asintótico y con el uso de una solución de referencia más fina. Con todo ello, el análisis actual confirma que el esquema de Crank--Nicolson reproduce correctamente el orden teórico esperado para el problema, pudiendo avanzar, a continuación, hacia implementaciones de potenciales no triviales.
+Los resultados se presentan en las Figuras~\ref{fig:conv-espacial} y~\ref{fig:conv-temporal}. En espacio, el ajuste sobre las cuatro mallas da \(p\approx 1.47\). Entre las dos mallas más finas, con \(\Delta x\approx 0.10\) y \(0.05\), el error disminuye de \(0.2554\) a \(0.0687\), lo que corresponde a un orden local de \(1.89\). El resultado se acerca así al segundo orden esperado a medida que se refina la malla. En tiempo, el ajuste da \(p\approx 2.07\) al comparar con la solución de referencia calculada con un paso temporal más fino.
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.72\linewidth]{../results/convergenciaespacial.pdf}
-  \caption{Convergencia espacial del error \(L_2\). La pendiente estimada en escala logarítmica es \(p\approx 1.94\), próxima al orden dos esperado para diferencias finitas centradas.}
+  \includegraphics[width=0.72\linewidth]{../results/memoria_particula_libre/convergenciaespacial.pdf}
+  \caption{Convergencia espacial del error \(L_2\). El ajuste sobre las cuatro mallas da \(p\approx 1.47\), y entre las dos más finas se obtiene un orden local de \(1.89\).}
   \label{fig:conv-espacial}
 \end{figure}
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.72\linewidth]{../results/convergenciatemporal.pdf}
-  \caption{Convergencia temporal del error \(L_2\). La pendiente estimada es \(p\approx 2.12\), compatible con el orden dos del esquema de Crank--Nicolson.}
+  \includegraphics[width=0.72\linewidth]{../results/memoria_particula_libre/convergenciatemporal.pdf}
+  \caption{Convergencia temporal del error \(L_2\). La pendiente estimada es \(p\approx 2.07\), próxima al orden dos del esquema de Crank--Nicolson.}
   \label{fig:conv-temporal}
 \end{figure}
 
@@ -383,8 +383,8 @@ Los resultados se presentan en las Figuras~\ref{fig:conv-espacial} y~\ref{fig:co
     \hline
     Estudio & Variable & Orden estimado \(p\)\\
     \hline
-    Convergencia espacial & \(\Delta x\) & 1.94\\
-    Convergencia temporal & \(\Delta t\) & 2.12\\
+    Convergencia espacial & \(\Delta x\) & 1.47\\
+    Convergencia temporal & \(\Delta t\) & 2.07\\
     \hline
   \end{tabular}
 \end{table}
@@ -437,7 +437,7 @@ En la Figura~\ref{fig:dirac-ev-temporal} se observa que esta interacción divide
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\linewidth]{/home/alvaro/SharedFiles/master_supercomputacion/herramientas_cientificas/trabajo_final/results/25112026_11:00_708542_dirac/potencial_de_dirac_ev_temporal.pdf}
+  \includegraphics[width=\linewidth]{../results/memoria_dirac_v0_2/potencial_de_dirac_ev_temporal.pdf}
   \caption{Evolución temporal de la densidad de probabilidad para un potencial de Dirac aproximado sobre la malla. La discontinuidad puntual genera reflexión y transmisión sin una región prohibida de anchura finita.}
   \label{fig:dirac-ev-temporal}
 \end{figure}
@@ -445,86 +445,121 @@ En la Figura~\ref{fig:dirac-ev-temporal} se observa que esta interacción divide
 \subsection{Barridos de altura y anchura de la barrera}
 \label{sec:org7329fce}
 
-Para estudiar la dependencia de la reflexión y la transmisión con los parámetros del obstáculo se realizan dos barridos independientes. En el primero se mantiene fija la anchura de la barrera y se varía su altura \(V_0\); en el segundo se mantiene fija la altura y se varía la anchura \(a=x_2-x_1\). En ambos casos se conserva el mismo estado inicial, de modo que las diferencias observadas pueden atribuirse exclusivamente al cambio en el potencial. Cada barrido requiere una simulación completa por cada valor del parámetro, lo que permite construir curvas \(R(V_0)\), \(T(V_0)\), \(R(a)\) y \(T(a)\).
+Los barridos muestran cómo cambia el reparto de probabilidad al modificar una sola dimensión de la barrera. En cada punto se prepara el mismo paquete, con \(x_0=-10\), \(k_0=2\) y \(\sigma=1\), y se repite la evolución hasta \(t_f=20\). Se usa el dominio \([-40,90]\), con \(\Delta x=0.05\) y \(\Delta t=0.01\). En el panel izquierdo de cada figura se leen \(P_{\mathrm{izq}}\), \(P_{\mathrm{reg}}\) y \(P_{\mathrm{der}}\) al tiempo final. El panel derecho muestra la diferencia entre su suma y la norma integrada sobre todo el dominio.\footnote{Representar la diferencia respecto a cero permite ver discrepancias que quedarían ocultas al superponer dos curvas próximas a la unidad. En ambos barridos las diferencias son del orden de \(10^{-15}\) o menores, compatibles con el redondeo numérico. Esto comprueba que las tres poblaciones reproducen la norma total. Para comprobar si la norma se conserva durante la evolución hay que compararla con su valor inicial.} Cada punto representa una simulación independiente.
 
-La Figura~\ref{fig:barrido-altura} muestra la reflexión y la transmisión frente a la altura de la barrera, junto con el balance de probabilidad. La línea vertical indica la energía media inicial del paquete, \(E_0=k_0^2/2\). Para \(V_0<E_0\), la transmisión domina sobre la reflexión; al aumentar \(V_0\), \(R\) crece de forma monótona y \(T\) disminuye. En torno a \(V_0=E_0\), ambas probabilidades se aproximan a \(0.5\), si bien la reflexión por encima de la barrera no desaparece debido a la discontinuidad del potencial. Para \(V_0>E_0\), la transmisión continúa siendo distinta de cero, lo que constituye una manifestación directa del efecto túnel. En particular, para \(V_0=4\) se obtiene todavía \(T\approx 0.14\). El balance \(R+T\) se mantiene próximo a la unidad en todo el barrido, con desviaciones inferiores a \(5\times10^{-4}\), lo que confirma la consistencia de las simulaciones.
+\paragraph{Barrido de altura.} El estudio \texttt{barrier\_height\_sweep} mantiene las caras en \(-0.5\) y \(0.5\) y toma ocho valores de \(V_0\) entre 0 y 4. En la Figura~\ref{fig:barrido-altura}, para \(V_0=0\) casi toda la probabilidad está a la derecha (\(0.9983\)). Con \(V_0=2\) se reproduce el caso de la sección anterior, con \(0.5097\) a la izquierda y \(0.4903\) a la derecha. Con \(V_0=4\), las poblaciones exteriores son \(0.9057\) y \(0.0943\), respectivamente. La marca \(k_0^2/2=2\) indica la energía asociada al momento central. Como el paquete tiene una distribución de momentos, la población de la derecha por encima de esa marca puede incluir tanto transmisión de componentes con energía superior a la barrera como túnel de componentes con energía inferior.
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\linewidth]{../results/barrido_altura_barrera.pdf}
-  \caption{Reflexión y transmisión frente a la altura de la barrera \(V_0\) (izquierda) y balance de probabilidad \(R+T\) (derecha). La línea vertical señala la energía media inicial \(E_0\).}
+  \includegraphics[width=\linewidth]{../results/memoria_barrido_altura/barrido_altura_barrera.pdf}
+  \caption{Poblaciones finales en función de la altura \(V_0\), para una barrera de anchura \(a=1\). El panel derecho muestra la diferencia entre la suma de las poblaciones y la norma total.}
   \label{fig:barrido-altura}
 \end{figure}
 
-La Figura~\ref{fig:barrido-anchura} presenta el barrido de anchura para una altura fija \(V_0=1\). Al aumentar la anchura, la reflexión crece y la transmisión disminuye, pero el cambio es cada vez menor: para anchuras superiores a \(1.5\), ambas magnitudes tienden a saturarse. Este comportamiento es coherente con el hecho de que la energía media del paquete sea superior a la altura de la barrera; en este régimen no se espera un decaimiento exponencial de la transmisión, sino una variación suave modulada por los efectos de interferencia dentro de la barrera. Los valores obtenidos pasan de \(R\approx 0.046\) y \(T\approx 0.955\) para \(a=0.25\) a \(R\approx 0.218\) y \(T\approx 0.782\) para \(a=3\). El balance \(R+T\) se mantiene nuevamente próximo a la unidad.
+\paragraph{Barrido de anchura.} El estudio \texttt{barrier\_width\_sweep} mantiene \(V_0=1\) y el centro de la barrera en \(x=0\). Para cada anchura \(a\), sitúa las caras en \(-a/2\) y \(a/2\). En la Figura~\ref{fig:barrido-anchura}, al pasar de \(a=0.25\) a \(a=3\), la población izquierda aumenta de \(0.0204\) a \(0.2042\) y la derecha baja de \(0.9794\) a \(0.7957\). El cambio se hace menor en las últimas anchuras muestreadas. En ambos barridos queda menos de \(5\times10^{-4}\) en la región central al tiempo final. Las poblaciones exteriores describen entonces el reparto al final de la simulación. Para usarlas como estimaciones de \(R\) y \(T\) se aplica el mismo criterio de separación y de tamaño del dominio que en la barrera única.
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\linewidth]{../results/barrido_anchura_barrera.pdf}
-  \caption{Reflexión y transmisión frente a la anchura de la barrera \(a=x_2-x_1\) (izquierda) y balance de probabilidad \(R+T\) (derecha) para \(V_0=1\).}
+  \includegraphics[width=\linewidth]{../results/memoria_barrido_anchura/barrido_anchura_barrera.pdf}
+  \caption{Poblaciones finales en función de la anchura \(a\), para una barrera centrada en \(x=0\) y de altura \(V_0=1\). El panel derecho muestra la diferencia entre la suma de las poblaciones y la norma total.}
   \label{fig:barrido-anchura}
 \end{figure}
 
 \subsection{Red de barreras}
 \label{sec:org258b63e}
 
-La red de barreras se construye repitiendo el potencial rectangular con un periodo \(p=(x_2-x_1)+\text{gap}\). Este sistema permite estudiar cómo se combinan las reflexiones parciales de cada obstáculo y en qué medida la interferencia entre barreras modifica la transmisión global. Para el análisis se toman como límites exteriores de la red la primera y la última barrera, de modo que la probabilidad retenida \(P\) incluye tanto el interior de cada barrera como las regiones comprendidas entre ellas.
+El estudio \texttt{lattice} repite \(n\) veces una barrera de anchura \(a=x_2-x_1\) y altura \(V_0\). El parámetro \texttt{gap} mide el hueco entre caras contiguas, por lo que las caras de la barrera \(i\) son \([x_1+ip,x_2+ip]\), con \(i=0,\ldots,n-1\) y \(p=a+\texttt{gap}\). Si el hueco es cero, los rectángulos forman una sola meseta de altura \(V_0\) y anchura \(na\). El programa usa los mismos intervalos para muestrear el potencial y delimitar la región central. Por tanto, \(P_{\mathrm{reg}}\) incluye tanto las barreras como los huecos.
 
-En la Figura~\ref{fig:red-barreras} se observa que el paquete sufre reflexiones parciales sucesivas al atravesar la red. A diferencia de la barrera única, aparecen múltiples frentes secundarios y regiones donde la probabilidad queda temporalmente confinada entre barreras. Este confinamiento transitorio se traduce en valores de \(R+T\) inferiores a la unidad durante una parte de la evolución, que se recuperan al incluir la probabilidad retenida en la red. La interferencia entre las ondas reflejadas y transmitidas por cada obstáculo hace que la transmisión global no pueda describirse como el producto de transmisiones independientes.
+El primer ejemplo tiene tres barreras de altura y anchura \(1\), con huecos de longitud \(2\). La primera ocupa \([-2,-1]\) y la red completa, \([-2,5]\). Se lanza un paquete desde \(x_0=-15\), con \(k_0=2\) y \(\sigma=1\), con un mallado de \(\Delta x=0.05\) y \(\Delta t=0.01\), manteniendo el dominio \([-40,40]\) y \(t_f=20\). La población final a la derecha pasó de \(0.628\) a \(0.693\). Al ampliar después el dominio a \([-60,70]\) con los mismos pasos finos, cada población final cambió en menos de \(1.5\times10^{-6}\).
+
+La Figura~\ref{fig:red-barreras} muestra la ejecución con la malla fina y el dominio ampliado. El mapa toma uno de cada dos nodos y uno de cada diez instantes para dibujar la densidad. Una malla más fina aporta más muestras a la figura y permite distinguir mejor las ramas que salen de la red y los máximos de densidad entre barreras. Estas ramas se forman por reflexiones y transmisiones sucesivas y pueden interferir cuando vuelven a encontrarse.
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\linewidth]{../results/red_de_barreras_ev_temporal.pdf}
-  \caption{Evolución temporal de la densidad de probabilidad en una red de barreras equiespaciadas. Las bandas verticales indican las posiciones de los obstáculos; se aprecian reflexiones parciales sucesivas y confinamiento transitorio entre barreras.}
+  \includegraphics[width=\linewidth]{../results/memoria_red_3_ampliada/red_de_barreras_ev_temporal.pdf}
+  \caption{Evolución de un paquete incidente desde la izquierda sobre tres barreras, con \(\Delta x=0.05\), \(\Delta t=0.01\) y dominio \([-60,70]\). Las bandas marcan las barreras.}
   \label{fig:red-barreras}
 \end{figure}
 
-La Figura~\ref{fig:red-reflexion-transmision} muestra la evolución de \(R(t)\), \(T(t)\) y su suma. Las curvas presentan oscilaciones y cambios de pendiente asociados a la llegada sucesiva del paquete a las distintas barreras. Cuando el paquete abandona la red, \(R\) y \(T\) se estabilizan y el balance se aproxima a la unidad al añadir la contribución de \(P\). En el lote comparativo, una red de tres barreras con \(V_0=1\), anchura \(a=1\) y separación \(2\) proporciona \(R\approx 0.315\), \(T\approx 0.627\) y \(P\approx 0.053\), mientras que una red de cinco barreras con \(V_0=1\), \(a=1\) y separación \(1\) proporciona \(R\approx T\approx 0.445\) y \(P\approx 0.104\). En ambos casos, \(R+T+P\) difiere de la unidad en menos de un \(0.6\%\), lo que valida el balance de probabilidad dentro de la precisión de la integración numérica.
+En la Figura~\ref{fig:red-reflexion-transmision} se puede observar como la población interior alcanza \(0.575\) en \(t=7.66\). A \(t=20\) quedan \(0.0317\) en la red, \(0.2748\) a la izquierda y \(0.6935\) a la derecha. Las tres poblaciones suman la norma, pero la red todavía no se ha vaciado ($P_{reg}\neq 0.0$). Por ello, las curvas indican el reparto de probabilidad hasta ese instante.
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.72\linewidth]{../results/reflection_transmission.pdf}
-  \caption{Reflexión y transmisión acumuladas en función del tiempo para una red de barreras. Las oscilaciones reflejan la llegada sucesiva del paquete a los distintos obstáculos.}
+  \includegraphics[width=0.86\linewidth]{../results/memoria_red_3_ampliada/reflection_transmission.pdf}
+  \caption{Poblaciones espaciales en la misma ejecución. La región central abarca las tres barreras y los dos huecos entre ellas.}
   \label{fig:red-reflexion-transmision}
 \end{figure}
 
-\begin{table}[htbp]
+La red de diez barreras ilustra por qué también hay que revisar la preparación inicial. Con \(V_0=1\), \(a=1\), \texttt{gap}\(=1\) y primera barrera en \([-0.5,0.5]\), la red se extiende hasta \(x=18.5\). Se usan \(\Delta x=0.05\), \(\Delta t=0.01\), el dominio \([-40,90]\) y dos paquetes en \(-15\) y \(15\), con momentos centrales \(+2\) y \(-2\). El segundo empieza dentro de la red. Por eso, la curva interior de la Figura~\ref{fig:red-10-poblaciones} parte cerca de \(0.5\). A \(t=20\), las poblaciones son \(0.554786\), \(0.179356\) y \(0.265858\), en orden de izquierda a derecha. La suma exterior \(0.820644\) deja fuera la probabilidad interior. En la implementación anterior, el valor exterior era \(0.820102\), pues también se omitían celdas junto a los cortes. La partición actual reproduce la norma a precisión de redondeo. Estas cifras describen el estado combinado de ambos paquetes.
+
+\begin{figure}[htbp]
   \centering
-  \caption{\label{tab:balance-lote}Balance de probabilidad al tiempo final para distintas configuraciones del lote comparativo. \(P\) representa la probabilidad retenida en la región del potencial o de la red.}
-  \begin{tabular}{|lcccccc|}
-    \hline
-    Caso & \(V_0\) & \(a\) & \(n\) & \(R\) & \(T\) & \(R+T+P\)\\
-    \hline
-    Barrera única & 1.0 & 2.0 & 1 & 0.248 & 0.750 & 0.999\\
-    Barrera alta  & 2.0 & 4.0 & 1 & 0.716 & 0.255 & 0.999\\
-    Dirac         & 1.0 & --  & 1 & 0.098 & 0.900 & 0.998\\
-    Red           & 1.0 & 1.0 & 3 & 0.315 & 0.627 & 0.995\\
-    Red           & 1.0 & 1.0 & 5 & 0.445 & 0.445 & 0.994\\
-    \hline
-  \end{tabular}
-\end{table}
+  \includegraphics[width=0.86\linewidth]{../results/memoria_red_10/reflection_transmission.pdf}
+  \caption{Poblaciones espaciales de la red de diez barreras. Uno de los paquetes se prepara dentro de la red; la curva central muestra probabilidad interior desde el inicio.}
+  \label{fig:red-10-poblaciones}
+\end{figure}
 
 \subsection{Comparación conjunta de configuraciones}
 \label{sec:comparacion-lote}
 
-La Figura~\ref{fig:comparacion-lote} reúne los mapas espacio--temporales de las configuraciones estudiadas: barrera única con uno y dos paquetes, barrera alta, potencial de Dirac con uno y dos paquetes y redes de tres y cinco barreras. Esta representación conjunta permite comprobar la coherencia del método en escenarios con distinto número de obstáculos y de paquetes iniciales. En los casos con dos paquetes, estos se lanzan en sentidos opuestos y con posiciones simétricas, de modo que la interacción con el potencial conserva la simetría del problema. Para la barrera única con dos paquetes se obtiene \(R\approx T\approx 0.499\), lo que refleja que cada paquete se divide en dos componentes y que la simetría espacial se mantiene. En las redes, la estructura de múltiples reflexiones es visible tanto con uno como con dos paquetes, si bien el número de frentes y la distribución de probabilidad dependen del número de obstáculos y de la separación entre ellos.
+El script \texttt{run\_cases.sh} ejecuta siete configuraciones con la misma malla: \(x\in[-40,40]\), \(\Delta x=0.5\), \(\Delta t=0.05\) y \(t_f=20\). Con un paquete se parte de \(x_0=-15\) hacia la derecha. Con dos se añade otro en \(x_0=15\) hacia la izquierda y se normaliza la suma de las amplitudes. Todos tienen \(\sigma=1\) y un momento central de módulo 2. Los CSV guardan la densidad y los cortes efectivos de integración. A partir de estos archivos, \texttt{batch\_analysis.py} genera los mapas de la Figura~\ref{fig:comparacion-lote}. La Figura~\ref{fig:comparacion-lote-poblaciones} reúne las series temporales, calculadas sobre esa densidad con la misma cuadratura que usan los estudios.
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=\linewidth]{../results/comparacion_lote.pdf}
-  \caption{Comparación conjunta de las configuraciones analizadas: barrera única, barrera alta, potencial de Dirac y redes de tres y cinco barreras, con uno y dos paquetes iniciales. Cada panel muestra la densidad de probabilidad en el plano \(x\)--\(t\).}
+  \includegraphics[width=\linewidth]{../results/memoria_comparacion_mapas.pdf}
+  \caption{Mapas de densidad de probabilidad para las siete configuraciones del lote comparativo, con una escala de color común.}
   \label{fig:comparacion-lote}
 \end{figure}
 
-En todas las ejecuciones del lote, la normalización se conserva hasta precisión de máquina, con una desviación máxima del orden de \(10^{-14}\). Las diferencias apreciables en \(R+T\) respecto de la unidad se explican, por tanto, por la probabilidad retenida en la región del potencial y por la integración trapezoidal de las colas del paquete, no por una pérdida de norma del esquema. Este resultado refuerza la validez del método y permite interpretar las diferencias entre configuraciones como efectos físicos asociados al potencial y a la interferencia.
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\linewidth]{../results/memoria_comparacion_poblaciones.pdf}
+  \caption{Poblaciones espaciales y balance en las siete configuraciones. Las curvas exteriores coinciden para la barrera centrada y la delta con incidencia simétrica desde ambos lados. En la delta, la región central tiene anchura cero.}
+  \label{fig:comparacion-lote-poblaciones}
+\end{figure}
+
+Los mapas muestran dónde y en qué sentido se propagan las ondas. Las curvas cuantifican cuánta probabilidad hay en cada región durante el proceso, y la Tabla~\ref{tab:balance-lote} resume el reparto final. Usar la misma malla y el mismo tiempo final permite comparar los casos y reconocer qué rasgos se deben a la geometría, a la región que se está midiendo o a la simetría de la preparación.
+
+\begin{description}
+  \item[Barrera única, un paquete.] Sirve de referencia para la incidencia desde la izquierda. Al final hay \(0.750\) a la derecha y menos de \(0.001\) dentro de la barrera: predomina la rama transmitida y la región central está casi vacía.
+  \item[Barrera única, dos paquetes.] Se conserva el mismo potencial y se añade un paquete desde la derecha. Por simetría, las dos poblaciones exteriores evolucionan juntas y bajan mientras se llena el interior. Al final ambas valen aproximadamente \(0.499\). Cada exterior puede recibir amplitudes reflejadas y transmitidas, así que su igualdad no implica que \(R=T\).
+  \item[Barrera más alta y ancha, un paquete.] La población final se concentra a la izquierda (\(0.716\)) y todavía queda \(0.028\) dentro. Como cambian a la vez la altura y la anchura, los barridos individuales permiten estudiar por separado el efecto de cada parámetro.
+  \item[Red de tres barreras, un paquete.] Las sucesivas divisiones del paquete son visibles en el mapa. A \(t=20\) queda \(0.053\) en la región de interacción, incluidos los huecos. La población transmitida hacia la derecha todavía puede cambiar al prolongar la simulación.
+  \item[Red de cinco barreras, dos paquetes.] La red ocupa \([-3,6]\) y su centro, \(x=1.5\), no coincide con el punto medio de los lanzamientos. Aunque las poblaciones exteriores del lote se acercan a \(0.45\), la geometría no impone esa igualdad y aún hay \(0.104\) en la red.
+  \item[Dirac, un paquete.] El potencial puntual en \(x=0\) divide la onda, pero su región central tiene anchura cero. Las dos poblaciones exteriores suman la norma durante todo el cruce y al final predomina la derecha (\(0.713\)).
+  \item[Dirac, dos paquetes.] La delta se sitúa en el punto medio entre dos paquetes idénticos que se propagan en sentidos opuestos. Por simetría y porque la región central tiene anchura cero, las poblaciones izquierda y derecha permanecen en \(0.5\). El mapa muestra cómo evoluciona la densidad durante el encuentro, aunque las poblaciones de las dos mitades sean constantes.
+\end{description}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \caption{\label{tab:balance-lote}Poblaciones y norma a \(t_f=20\). Para Dirac, \(V_0\) es la intensidad integrada del potencial puntual y \(a\) no se aplica.}
+  \begin{tabular}{lrrrrrrr}
+    \hline
+    Caso & Paquetes & \(V_0\) & \(a\) & \(P_{\mathrm{izq}}\) & \(P_{\mathrm{reg}}\) & \(P_{\mathrm{der}}\) & \(P_{\mathrm{total}}\)\\
+    \hline
+    Barrera única & 1 & 1 & 2 & 0.248873 & 0.000784 & 0.750342 & 1.000000\\
+    Barrera única & 2 & 1 & 2 & 0.499370 & 0.001259 & 0.499370 & 1.000000\\
+    Barrera alta  & 1 & 2 & 4 & 0.716450 & 0.027931 & 0.255619 & 1.000000\\
+    Red de 3 barreras & 1 & 1 & 1 & 0.319038 & 0.053149 & 0.627812 & 1.000000\\
+    Red de 5 barreras & 2 & 1 & 1 & 0.447243 & 0.104011 & 0.448746 & 1.000000\\
+    Dirac & 1 & 1 & -- & 0.287440 & 0.000000 & 0.712560 & 1.000000\\
+    Dirac & 2 & 2 & -- & 0.500000 & 0.000000 & 0.500000 & 1.000000\\
+    \hline
+  \end{tabular}
+\end{table}
+
+El lote permite comparar las formas de las curvas con una misma malla, pero la resolución afecta a los valores cuantitativos. En la red de cinco barreras, con \(\Delta x=0.5\) solo hay un nodo estrictamente dentro de cada hueco. Se repitió esta configuración con \(\Delta x=0.05\), conservando el paso temporal, el dominio y el tiempo final. Las poblaciones pasaron a \(0.391486\), \(0.089644\) y \(0.518870\). El balance cierra en ambas mallas, aunque el reparto cambia. Por tanto, la conservación de la norma y el cierre del balance deben complementarse con estudios de resolución, tiempo final y tamaño del dominio.
 
 \section{Conclusiones}
 \label{sec:org6b61ed8}
 
-En este trabajo se ha implementado y validado un simulador unidimensional de la ecuación de Schrödinger dependiente del tiempo basado en el esquema de Crank--Nicolson. La comparación con la solución analítica del paquete gaussiano libre ha permitido comprobar que la evolución de la posición media y de la anchura reproduce el comportamiento teórico. El análisis del error \(L_2\) proporciona órdenes de convergencia \(p\approx 1.94\) en espacio y \(p\approx 2.12\) en tiempo, compatibles con la precisión de segundo orden esperada para el método.
+En este trabajo se ha implementado un simulador unidimensional de la ecuación de Schrödinger dependiente del tiempo basado en el esquema de Crank--Nicolson. La comparación con la solución analítica de la partícula libre permite validar la posición media y el ensanchamiento del paquete. El error \(L_2\) muestra un orden temporal de \(2.07\). En espacio, el ajuste global da \(1.47\) y el orden local entre las dos mallas más finas es \(1.89\), próximo al segundo orden esperado.
 
-La conservación de la normalización se mantiene hasta precisión de máquina en las ejecuciones realizadas. En presencia de potenciales, el balance \(R+T+P\simeq 1\) se satisface dentro de la precisión de la discretización, lo que confirma que la probabilidad retenida en la región del potencial explica las desviaciones de \(R+T\) respecto de la unidad. Los barridos de altura y anchura muestran que la reflexión crece con la altura y con la anchura de la barrera, mientras que la transmisión disminuye, sin anularse en el régimen \(V_0>E_0\). Este comportamiento constituye una manifestación clara del efecto túnel cuántico. La red de barreras evidencia, además, que la interferencia entre obstáculos modifica la transmisión global y produce confinamiento transitorio de probabilidad entre barreras.
+El reparto en tres regiones permite seguir la probabilidad durante todo el choque y verificar el balance de la Ecuación~\eqref{eq:balance-rpt}. En la barrera rectangular, cuando ha terminado la llegada de un único paquete y se han separado las ondas salientes, las poblaciones exteriores estiman la reflexión y la transmisión. Los barridos muestran cómo se desplaza el reparto hacia la izquierda al aumentar la altura en el rango estudiado. En las redes, una fracción apreciable puede permanecer en la región de interacción al tiempo final. Con incidencia bilateral o un paquete preparado dentro de la red, las poblaciones describen el estado conjunto.
 
-El trabajo se ha organizado mediante una arquitectura modular que separa configuración, cálculo, análisis y presentación de resultados. Esta separación facilita la reproducibilidad de los experimentos y permite incorporar nuevos potenciales o condiciones iniciales sin modificar el núcleo numérico. Como limitaciones, cabe señalar que el estudio se restringe al caso unidimensional, a potenciales independientes del tiempo y a condiciones de contorno de Dirichlet. La aproximación del potencial de Dirac sobre la malla introduce además una dependencia explícita con \(\Delta x\). Como líneas de trabajo futuro se plantean la incorporación de condiciones de contorno absorbentes o capas perfectamente adaptadas para evitar reflexiones espurias, la extensión a dos y tres dimensiones, el tratamiento de potenciales dependientes del tiempo y la inclusión de tests automatizados que verifiquen la norma, el balance de probabilidad y los órdenes de convergencia.
+La comparación de la red de cinco barreras en dos mallas muestra que el balance puede cerrar mientras cambia el reparto espacial. La validación cuantitativa exige refinar la malla y comprobar que el tiempo de medida es suficiente y que la ampliación del dominio apenas cambia el resultado. La implementación separa configuración, cálculo, análisis y representación, y cuenta con pruebas automatizadas de balance, incidencia y convergencia.
+
+El modelo se limita a una dimensión y a potenciales independientes del tiempo. La delta se aproxima sobre un nodo, por lo que su representación depende de \(\Delta x\). Una posible extensión es estudiar fronteras absorbentes para reducir el retorno de ondas en simulaciones más largas.
 
 \end{document}

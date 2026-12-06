@@ -231,13 +231,25 @@ def _plot_barrier_sweep(samples, left, right, region, total, xlabel, filename, *
         axs[0].axvline(E0, linestyle=":", color="gray", label=r"$k_0^2/2$")
     axs[0].set_title("Poblaciones finales" if V0 is None else rf"Poblaciones finales ($V_0={V0:.2f}$)")
 
-    _plot_balance(axs[1], samples, left, right, region, total)
-    axs[1].axhline(1.0, linestyle="-.", color="gray", label="Unidad")
-    axs[1].set_title("Balance de probabilidad")
+    balance = axs[1]
+    if region is not None and total is not None:
+        residual = left + region + right - total
+        balance.plot(samples, residual, "o-")
+        balance.axhline(0.0, linestyle="--", color="gray")
+        span = 1.1 * max(np.max(np.abs(residual)), np.finfo(float).eps)
+        balance.set_ylim(-span, span)
+        balance.ticklabel_format(axis="y", style="sci", scilimits=(0, 0), useOffset=False)
+        balance.set_ylabel("Suma menos norma total")
+        balance.set_title("Diferencia del balance")
+    else:
+        _plot_balance(balance, samples, left, right, region, total)
+        balance.axhline(1.0, linestyle="-.", color="gray", label="Unidad")
+        balance.set_title("Balance de probabilidad")
+        balance.legend()
 
     for ax in axs:
         ax.set_xlabel(xlabel)
-        ax.legend()
+    axs[0].legend()
     fig.tight_layout()
     _save_figure(fig, filename)
     plt.close(fig)
