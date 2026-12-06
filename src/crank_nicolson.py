@@ -50,7 +50,7 @@ def crank_nicolson(
     psi = np.zeros((len(t), len(x)), dtype=complex)
     psi[0, 1:-1] = psi0[1:-1]
 
-    # Parámetro auxiliar que simplifica la expresión de las matrices.
+    # Parámetro auxiliar para la expresión de las matrices.
     r = delta_t / (4 * delta_x**2)
     n = len(x)
 

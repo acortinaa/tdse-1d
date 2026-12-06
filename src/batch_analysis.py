@@ -1,401 +1,117 @@
-"""Carga, valida y compara los resultados CSV de simulaciones por lotes."""
+"""Ejecuta los siete casos y guarda sus comparativas en results/lote_<fecha>/."""
 
 import argparse
+from datetime import datetime
 from pathlib import Path
+import subprocess
+import sys
 
 import matplotlib.pyplot as plt
 import numpy as np
-import pandas as pd
 
-try:
-    import scienceplots  # noqa: F401
-
-    plt.style.use(["science", "ieee"])
-except ImportError:
-    pass
+from output_paths import BASE_RESULTS_DIR
+from plotting import _plot_balance, _plot_populations
 
 
-# Buscamos el directorio de ficheros donde se guardan los resultados
-BASE_RESULTS_DIR = Path(__file__).resolve().parent.parent / "results"
+# Todos los casos usan el mismo dominio, tiempo final y pasos dx y dt.
+# Los números se escriben como texto porque se pasan por la línea de comandos.
+GRID = ["--tf", "20", "--xmin", "-40", "--xmax", "40", "--dx", "0.05", "--dt", "0.01"]
 
-REQUIRED_COLUMNS = ["run_id", "t", "x", "probability"]
-
-DEFAULT_INPUT_DIR = BASE_RESULTS_DIR  # directorio de figuras/resultados
-DEFAULT_PATTERN = (
-    "results_*.csv"  # patrón de búsqueda dentro del directorio a especificar
+# Cada caso tiene tres partes: nombre de la carpeta, título del panel y
+# argumentos que recibe main.py. La primera opción indica el tipo de estudio.
+CASES = (
+    ("barrera_1paquete", "Barrera única, 1 paquete",
+     ["barrier", "--packets", "1", "--x0", "-15", "--V0", "1", "--x1", "-1", "--x2", "1"]),
+    ("barrera_2paquetes", "Barrera única, 2 paquetes",
+     ["barrier", "--packets", "2", "--x0", "-15", "15", "--V0", "1", "--x1", "-1", "--x2", "1"]),
+    ("barrera_alta", "Barrera alta, 1 paquete",
+     ["barrier", "--packets", "1", "--x0", "-15", "--V0", "2", "--x1", "-2", "--x2", "2"]),
+    ("red_3barreras", "Red de 3 barreras, 1 paquete",
+     ["lattice", "--packets", "1", "--x0", "-15", "--V0", "1", "--x1", "-2", "--x2", "-1",
+      "--n-barriers", "3", "--gap", "2"]),
+    ("red_5barreras_2paquetes", "Red de 5 barreras, 2 paquetes",
+     ["lattice", "--packets", "2", "--x0", "-15", "15", "--V0", "1", "--x1", "-3", "--x2", "-2",
+      "--n-barriers", "5", "--gap", "1"]),
+    ("dirac_1paquete", "Dirac, 1 paquete",
+     ["dirac", "--packets", "1", "--x0", "-15", "--V0", "1", "--x1", "0"]),
+    ("dirac_2paquetes", "Dirac, 2 paquetes",
+     ["dirac", "--packets", "2", "--x0", "-15", "15", "--V0", "2", "--x1", "0"]),
 )
-DEFAULT_OUTPUT = BASE_RESULTS_DIR / "comparacion_lote.pdf"
 
-PARAMETER_LABELS = {
-    "study": "estudio",
-    "potential_type": "tipo de potencial",
-    "potential_count": "nº de potenciales",
-    "wave_n_packets": "nº de paquetes",
-    "wave_x0_positions": "x0",
-    "wave_k0": "k0",
-    "wave_sigma": "sigma",
-    "barrier_V0": "V0",
-    "barrier_x1": "x1",
-    "barrier_x2": "x2",
-    "barrier_width": "anchura",
-    "lattice_n_obstacles": "nº de barreras",
-    "lattice_gap": "gap",
-    "interaction_x1": "inicio región",
-    "interaction_x2": "fin región",
-    "grid_tf": "tf",
-    "grid_xmin": "xmin",
-    "grid_xmax": "xmax",
-    "grid_nx": "nx",
-    "grid_nt": "nt",
-    "grid_dx": "dx",
-    "grid_dt": "dt",
-}
 
-
-def find_result_files(
-    input_dir: str | Path = DEFAULT_INPUT_DIR,
-    pattern: str = DEFAULT_PATTERN,
-) -> list[Path]:
-    """Devuelve los archivos que coinciden con pattern en input_dir.
-
-    La búsqueda incluye subcarpetas y la lista se devuelve ordenada.
-    Lanza FileNotFoundError si el directorio no existe o no hay archivos.
-    """
-
-    directory = Path(input_dir)
-
-    # Verificar existencia de directorio
-    if not directory.exists():
-        raise FileNotFoundError(f"No existe el directorio de resultados: {directory}")
-
-    # Seleccionamos los ficheros que coincidan con el patrón de búsqueda
-    files = sorted(directory.rglob(pattern))
-
-    if not files:
-        raise FileNotFoundError(
-            f"No se encontraron CSV con el patrón {pattern!r} en {directory}"
-        )
-
-    return files
-
-
-def load_results(
-    csv_paths: list[str | Path] | None = None,
-    input_dir: str | Path = DEFAULT_INPUT_DIR,
-    pattern: str = DEFAULT_PATTERN,
-) -> pd.DataFrame:
-    """Carga los CSV indicados y devuelve un único DataFrame.
-
-    Si no se dan rutas, busca los CSV con find_result_files. Comprueba que
-    existan las columnas obligatorias y añade 'source_file' con el nombre
-    del archivo de origen.
-    """
-
-    if csv_paths is None:
-        csv_paths = find_result_files(input_dir=input_dir, pattern=pattern)
-
-    frames = []
-
-    # Aplicamos Path de forma iterativa sobre los csv_paths gracias a la función map. Luego iteramos sobre cada elemento de map -> path.
-    for path in map(Path, csv_paths):
-        df = pd.read_csv(path)
-
-        missing = [column for column in REQUIRED_COLUMNS if column not in df.columns]
-
-        if missing:
-            raise ValueError(f"{path} no contiene las columnas necesarias: {missing}")
-
-        df = df.copy()
-        df["source_file"] = path.name
-
-        # Generamos frames: DataFrame que concatena cada df.
-        frames.append(df)
-
-    combined = pd.concat(frames, ignore_index=True)
-
-    print(f"CSV cargados: {len(frames)}")
-    print(f"Ejecuciones encontradas: {combined['run_id'].nunique()}")
-
-    return combined
-
-
-def parameter_columns(df: pd.DataFrame) -> list[str]:
-    """Devuelve las columnas que contienen parámetros de la simulación."""
-
-    # Exclusión de columnas sin parámetros
-    excluded = set(REQUIRED_COLUMNS) | {"source_file"}
-
-    return [column for column in df.columns if column not in excluded]
-
-
-def parameter_values_by_run(df: pd.DataFrame) -> pd.DataFrame:
-    """Devuelve una fila por ejecución con los valores de sus parámetros."""
-
-    columns = parameter_columns(df)
-
-    if not columns:
-        return pd.DataFrame(index=df["run_id"].drop_duplicates())
-
-    return df.groupby("run_id", sort=False)[columns].first()
-
-
-def changing_parameters(df: pd.DataFrame) -> list[str]:
-    """Identifica los parámetros cuyo valor cambia entre ejecuciones."""
-
-    per_run = parameter_values_by_run(df)
-
-    return [
-        column
-        for column in per_run.columns
-        if per_run[column].nunique(dropna=False) > 1
-    ]
-
-
-def summarize_parameters(df: pd.DataFrame) -> tuple[pd.DataFrame, list[str]]:
-    """Imprime qué parámetros cambian y qué valor tienen en cada ejecución."""
-
-    per_run = parameter_values_by_run(df)
-    changing = changing_parameters(df)
-
-    print("\nValores de los parámetros que cambian entre simulaciones:")
-
-    if changing:
-        print(per_run[changing].to_string())
-    else:
-        print("  Ninguno: todas las ejecuciones comparten configuración.")
-
-    constant = [column for column in per_run.columns if column not in changing]
-
-    if constant:
-        print("\nParámetros constantes:")
-        print(per_run[constant].iloc[0].to_string())
-
-    return per_run, changing
-
-
-def plot_comparison(
-    df: pd.DataFrame,
-    nrows: int | None = None,
-    ncols: int | None = None,
-    output: str | Path = DEFAULT_OUTPUT,
-    cmap: str = "magma",
-) -> Path:
-    """Guarda en output la comparativa de todas las ejecuciones.
-
-    Representa la evolución espacio-temporal de cada ejecución con curvas de
-    nivel, crea la carpeta contenedora si hace falta y devuelve la ruta guardada.
-    """
-
-    run_ids = df["run_id"].drop_duplicates().tolist()
-
-    if not run_ids:
-        raise ValueError("No hay ejecuciones que representar.")
-
-    n_runs = len(run_ids)
-
-    # Definimos automáticamente las dimensiones de la cuadrícula.
-    if nrows is None and ncols is None:
-        ncols = min(3, n_runs)
-        nrows = int(np.ceil(n_runs / ncols))
-
-    elif nrows is None:
-        nrows = int(np.ceil(n_runs / ncols))
-
-    elif ncols is None:
-        ncols = int(np.ceil(n_runs / nrows))
-
-    if nrows < 1 or ncols < 1:
-        raise ValueError("El número de filas y columnas debe ser positivo.")
-
-    if nrows * ncols < n_runs:
-        raise ValueError(
-            f"La cuadrícula {nrows}x{ncols} no admite {n_runs} simulaciones."
-        )
-
-    # Parámetros de cada ejecución y parámetros variables.
-    per_run = parameter_values_by_run(df)
-    changing = changing_parameters(df)
-
-    # Escala común para todas las simulaciones.
-    vmax = df["probability"].max()
-
-    if pd.isna(vmax) or vmax <= 0:
-        vmax = 1.0
-
-    levels = np.linspace(0.0, vmax, 31)
-
-    fig, axes = plt.subplots(
-        nrows,
-        ncols,
-        figsize=(4.5 * ncols, 3.5 * nrows),
-        squeeze=False,
-        layout="constrained",
-    )
-
-    contours = []
-
-    for index, run_id in enumerate(run_ids):
-        ax = axes.flat[index]
-
-        # Seleccionamos los datos de la ejecución.
-        run_df = df[df["run_id"] == run_id]
-
-        probability = run_df.pivot_table(
-            index="t",
-            columns="x",
-            values="probability",
-            aggfunc="mean",
-        )
-
-        x = probability.columns.to_numpy(dtype=float)
-        t = probability.index.to_numpy(dtype=float)
-        values = probability.to_numpy(dtype=float)
-
-        # Representación mediante curvas de nivel.
-        contour = ax.contour(
-            x,
-            t,
-            values,
-            levels=levels,
-            cmap=cmap,
-            extend="max",
-        )
-
-        # Líneas de nivel superpuestas.
-        ax.contour(
-            x,
-            t,
-            values,
-            levels=levels[1::3],
-            colors="black",
-            linewidths=0.35,
-            alpha=0.4,
-        )
-
-        contours.append(contour)
-
-        # Título con los parámetros que cambian, en dos columnas con separación fija.
-        labels = [
-            f"{PARAMETER_LABELS.get(column, column)} = {per_run.loc[run_id, column]}"
-            for column in changing
-        ]
-        if labels:
-            mid = (len(labels) + 1) // 2
-            left = labels[:mid]
-            right = labels[mid:]
-            nlines = max(len(left), len(right))
-            ax.set_title("\n" * max(nlines - 1, 0), fontsize=5.5, pad=2)
-            ax.text(
-                0.0, 1.02, "\n".join(left),
-                transform=ax.transAxes, va="bottom", ha="left",
-                fontsize=5.5, clip_on=False,
+def plot_comparison(batch_dir: Path) -> None:
+    """Dibuja los mapas con la misma escala de color y las poblaciones con una leyenda común."""
+    # Ocho paneles: siete para los casos y uno libre.
+    maps_fig, maps_axes = plt.subplots(4, 2, figsize=(7.16, 7), layout="constrained")
+    pops_fig, pops_axes = plt.subplots(4, 2, figsize=(7.16, 7), layout="constrained")
+    maps = []
+
+    # Recorremos cada uno de los casos (CASES)
+    # zip empareja cada caso con su panel en las dos figuras.
+    for map_ax, pop_ax, (name, title, _) in zip(maps_axes.flat, pops_axes.flat, CASES):
+        # El .npz reúne los datos que guardó el simulador para este caso.
+        with np.load(batch_dir / name / "resultados.npz") as data:
+            t = data["t"]
+            # La densidad tiene filas de tiempo y columnas de posición.
+            # Dibujamos uno de cada diez tiempos y uno de cada dos puntos
+            # espaciales para aligerar el mapa. El archivo conserva todos los datos.
+            maps.append((data["x"][::2], t[::10], data["probability"][::10, ::2].copy()))
+
+            # Las poblaciones y la norma ya están calculadas. Las dibujamos
+            # para todos los tiempos, junto con la suma de las tres poblaciones.
+            left, region, right, total = (
+                data[key] for key in ("P_left", "P_region", "P_right", "P_total")
             )
-            ax.text(
-                0.58, 1.02, "\n".join(right),
-                transform=ax.transAxes, va="bottom", ha="left",
-                fontsize=5.5, clip_on=False,
-            )
-        else:
-            ax.set_title(str(run_id), fontsize=6, pad=2)
-        ax.set_xlabel("$x$")
-        ax.set_ylabel("$t$")
+            _plot_populations(pop_ax, t, left, right, region)
+            _plot_balance(pop_ax, t, left, right, region, total)
 
-    # Ocultamos los subplots que no se utilizan.
-    for ax in axes.flat[n_runs:]:
-        ax.set_visible(False)
+        map_ax.set(title=title, xlabel="$x$", ylabel="$t$")
+        pop_ax.set(title=title, xlabel="$t$", ylim=(-0.03, 1.05))
 
-    # Una única barra de color compartida.
-    fig.colorbar(
-        contours[0],
-        ax=axes.ravel().tolist(),
-        label=r"$|\psi(x,t)|^2$",
-    )
+    # Esperamos a tener todos los mapas para usar la misma escala de color.
+    # Así, un mismo color representa la misma densidad en los siete casos.
+    levels = np.linspace(0, max(density.max() for _, _, density in maps), 25)
+    for ax, (x, t, density) in zip(maps_axes.flat, maps):
+        contour = ax.contourf(x, t, density, levels=levels, cmap="magma")
 
-    output = Path(output)
-    output.parent.mkdir(parents=True, exist_ok=True)
+    # Una barra de color para los mapas y una leyenda común para las poblaciones.
+    maps_axes.flat[-1].set_axis_off()
+    maps_fig.colorbar(contour, ax=list(maps_axes.flat)[:-1], label=r"$|\psi(x,t)|^2$")
+    pops_axes.flat[-1].set_axis_off()
+    handles, labels = pops_axes.flat[0].get_legend_handles_labels()
+    pops_axes.flat[-1].legend(handles, labels, loc="center")
 
-    fig.savefig(
-        output,
-        dpi=300,
-        bbox_inches="tight",
-    )
-
-    plt.close(fig)
-
-    print(f"\nFigura comparativa guardada en {output}")
-
-    return output
+    maps_fig.savefig(batch_dir / "comparacion_lote.pdf", bbox_inches="tight")
+    pops_fig.savefig(batch_dir / "comparacion_poblaciones.pdf", bbox_inches="tight")
+    plt.close(maps_fig)
+    plt.close(pops_fig)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(
-        description="Carga y compara los CSV de simulaciones por lotes.",
-    )
+    argparse.ArgumentParser(description=__doc__).parse_args()
+    # Buscamos main.py junto a este script para poder lanzar el lote desde otra carpeta.
+    main_script = Path(__file__).resolve().with_name("main.py")
+    batch_dir = BASE_RESULTS_DIR / datetime.now().strftime("lote_%Y%m%d_%H%M%S_%f")
+    batch_dir.mkdir(parents=True)
+    # flush obliga a mostrar o escribir el texto al instante, vaciando el búfer
+    # de memoria en ese mismo momento. Como el mensaje de salida es largo, conviene.
+    print(f"\nResultados del lote: {batch_dir}", flush=True)
 
-    parser.add_argument(
-        "csv",
-        nargs="*",
-        type=Path,
-        help="CSV concretos a analizar. Si se omite, se buscan automáticamente.",
-    )
+    # Ejecutamos main.py una vez por caso, con el mismo Python que lanzó el lote.
+    for name, _, args in CASES:
+        run_id = f"{batch_dir.name}_{name}"
+        # *args y *GRID añaden las opciones del caso y de la malla a la orden.
+        # check=True detiene el lote si falla un caso, antes de generar la comparativa.
+        subprocess.run(
+            [sys.executable, main_script, *args, *GRID,
+             "--run-id", run_id, "--save-data", "resultados.npz"],
+            check=True,
+        )
+        # main.py guarda cada caso directamente en results/. Reunimos el lote en una carpeta.
+        (BASE_RESULTS_DIR / run_id).rename(batch_dir / name)
 
-    parser.add_argument(
-        "--input-dir",
-        type=Path,
-        default=DEFAULT_INPUT_DIR,
-        help=f"Directorio donde buscar los CSV (por defecto: {DEFAULT_INPUT_DIR}).",
-    )
-
-    parser.add_argument(
-        "--pattern",
-        default=DEFAULT_PATTERN,
-        help=f"Patrón de búsqueda de CSV (por defecto: {DEFAULT_PATTERN}).",
-    )
-
-    parser.add_argument(
-        "--rows",
-        type=int,
-        default=None,
-        help="Número de filas de la cuadrícula.",
-    )
-
-    parser.add_argument(
-        "--cols",
-        type=int,
-        default=None,
-        help="Número de columnas de la cuadrícula.",
-    )
-
-    parser.add_argument(
-        "--output",
-        type=Path,
-        default=DEFAULT_OUTPUT,
-        help=f"Archivo de la figura comparativa (por defecto: {DEFAULT_OUTPUT}).",
-    )
-
-    parser.add_argument(
-        "--cmap",
-        default="magma",
-        help="Mapa de colores de matplotlib.",
-    )
-
-    args = parser.parse_args()
-
-    df = load_results(
-        csv_paths=args.csv or None,
-        input_dir=args.input_dir,
-        pattern=args.pattern,
-    )
-
-    summarize_parameters(df)
-
-    plot_comparison(
-        df,
-        nrows=args.rows,
-        ncols=args.cols,
-        output=args.output,
-        cmap=args.cmap,
-    )
+    plot_comparison(batch_dir)
+    print(f"\nComparativas guardadas en {batch_dir}")
 
 
 if __name__ == "__main__":

@@ -502,7 +502,9 @@ La red de diez barreras ilustra por qué también hay que revisar la preparació
 \subsection{Comparación conjunta de configuraciones}
 \label{sec:comparacion-lote}
 
-El script \texttt{run\_cases.sh} ejecuta siete configuraciones con la misma malla: \(x\in[-40,40]\), \(\Delta x=0.5\), \(\Delta t=0.05\) y \(t_f=20\). Con un paquete se parte de \(x_0=-15\) hacia la derecha. Con dos se añade otro en \(x_0=15\) hacia la izquierda y se normaliza la suma de las amplitudes. Todos tienen \(\sigma=1\) y un momento central de módulo 2. Los CSV guardan la densidad y los cortes efectivos de integración. A partir de estos archivos, \texttt{batch\_analysis.py} genera los mapas de la Figura~\ref{fig:comparacion-lote}. La Figura~\ref{fig:comparacion-lote-poblaciones} reúne las series temporales, calculadas sobre esa densidad con la misma cuadratura que usan los estudios.
+Las Figuras~\ref{fig:comparacion-lote} y~\ref{fig:comparacion-lote-poblaciones} y la Tabla~\ref{tab:balance-lote} corresponden a siete configuraciones del lote de referencia, calculadas en \(x\in[-40,40]\) con \(\Delta x=0.5\), \(\Delta t=0.05\) y \(t_f=20\). Con un paquete se parte de \(x_0=-15\) hacia la derecha. Con dos se añade otro en \(x_0=15\) hacia la izquierda y se normaliza la suma de las amplitudes. Todos tienen \(\sigma=1\) y un momento central de módulo 2.
+
+El flujo actual se ejecuta con \verb|python src/batch_analysis.py| y usa una malla más fina, con \(\Delta x=0.05\) y \(\Delta t=0.01\). El script llama al programa principal para cada caso y reúne los resultados en una carpeta por lote. Lee la densidad y las poblaciones guardadas en los archivos NPZ para dibujar los mapas con la misma escala de color y las curvas con una leyenda común.
 
 \begin{figure}[htbp]
   \centering
