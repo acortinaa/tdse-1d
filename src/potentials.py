@@ -34,7 +34,7 @@ def lattice_intervals(
     n_obstacles: int,
     gap: float,
 ) -> tuple[tuple[float, float], ...]:
-    """ Caras de la red, anclada en x1. Sin huecos hay una sola meseta. """
+    """ Define las caras de la red, anclada en x1. Sin huecos hay una sola meseta. """
     width = x2 - x1     # anchura de la red
     # Casos de captación de errores
     if not np.isfinite(width) or width <= 0:

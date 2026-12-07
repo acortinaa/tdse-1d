@@ -73,16 +73,38 @@ INITIAL_TAIL_TOLERANCE = 1e-3
 
 
 def _initial_incidence(x, packets, x1, x2):
-    """Diagnostica la preparación; no certifica el estado final."""
+    """Determina si la preparación inicial permite identificar un lado incidente.
+
+    Args:
+        x: Malla espacial unidimensional, uniforme y creciente, con al menos
+            dos nodos. Sus extremos delimitan el dominio de simulación.
+        packets: Secuencia de paquetes gaussianos iniciales.
+        x1, x2: Límites izquierdo y derecho de la región de interacción.
+            Un centro situado justo en un límite se considera dentro.
+
+    Returns:
+        tuple: Par ``(side, notices)``. ``side`` es ``"left"`` o ``"right"``
+        si hay un solo paquete y supera las comprobaciones; en caso contrario,
+        es ``None``. ``notices`` contiene los avisos del diagnóstico.
+
+    Solo se evalúa el estado inicial. Identificar un lado incidente no garantiza
+    que la dispersión haya terminado ni que no haya reflexiones de contorno.
+    """
     sides = []
     notices = []
     compatible = True
 
     for i, packet in enumerate(packets, 1):
         center, k0, sigma = packet.center[0], packet.k0[0], packet.sigma[0]
+
+        # Evalúa cada gaussiana por separado sobre la malla, sin interferencia
+        # con los demás paquetes de la superposición.
         left, middle, right = spatial_populations(
             x, probability_density(gaussian_packet((x,), packet)), x1, x2,
         )
+
+        # El signo de k0 indica si el paquete se dirige hacia la región:
+        # positivo desde la izquierda y negativo desde la derecha.
         if center < x1:
             side, incoming, opposite = "left", k0 > 0, right
         elif center > x2:
@@ -98,16 +120,23 @@ def _initial_incidence(x, packets, x1, x2):
             notices.append(f"El paquete {i} {reason}.")
         compatible = compatible and incoming
 
+        # Comprueba cuánta probabilidad ya está dentro de la región o al otro
+        # lado antes de que comience la evolución.
         if middle + opposite > INITIAL_TAIL_TOLERANCE:
             compatible = False
             fraction = f"El paquete {i} tiene inicialmente {middle:.2%} dentro de la región"
             if side:
                 fraction += f" y {opposite:.2%} en el exterior opuesto"
             notices.append(fraction + ".")
+
+        # Aunque k0 apunte hacia la región, la gaussiana en momento puede
+        # contener una fracción apreciable con el signo contrario.
         wrong_momentum = 0.5 * erfc(sqrt(2) * abs(k0) * sigma)
         if incoming and wrong_momentum > INITIAL_TAIL_TOLERANCE:
             compatible = False
             notices.append(f"El paquete {i} tiene un {wrong_momentum:.2%} de momento contraincidente.")
+
+        # Integra analíticamente las dos colas espaciales que la malla no cubre.
         outside = 0.5 * (
             erfc((center - x[0]) / (sqrt(2) * sigma))
             + erfc((x[-1] - center) / (sqrt(2) * sigma))
@@ -121,6 +150,8 @@ def _initial_incidence(x, packets, x1, x2):
     if len(packets) > 1:
         notices.append("Las poblaciones corresponden al estado combinado de varios paquetes.")
 
+    # Usa como margen mínimo el mayor entre el paso de malla y la anchura
+    # inicial del paquete más ancho. Es un criterio de proximidad a las paredes.
     clearance = max(x[1] - x[0], max(packet.sigma[0] for packet in packets))
     if min(x1 - x[0], x[-1] - x2) <= clearance:
         compatible = False
@@ -130,6 +161,8 @@ def _initial_incidence(x, packets, x1, x2):
             "Las reflexiones de contorno pueden solaparse con la dispersión."
         )
 
+    # No asigna un lado a una superposición, aunque todos los paquetes
+    # incidan desde el mismo lado.
     side = sides[0] if compatible and len(packets) == 1 else None
     return side, notices
 
@@ -306,37 +339,82 @@ def run_free_particle_study(params: Parameters):
 
 
 def _run_scattering_study(params, case_name, *, n_obstacles=1, gap=0.0):
-    x, t = _simulation_grid(params)
-    barrier = params.barrier
+    """Simula la dispersión de paquetes de onda y representa sus resultados.
+
+    Args:
+        params (Parameters): Configuración de la malla, el potencial y los
+            paquetes de onda iniciales.
+        case_name (str): Tipo de estudio y etiqueta para la gráfica
+            espaciotemporal. «dirac» selecciona una delta de Dirac; los demás
+            casos usan obstáculos rectangulares.
+        n_obstacles (int): Número de obstáculos rectangulares. Por defecto, 1.
+        gap (float): Separación entre obstáculos rectangulares consecutivos.
+            Por defecto, 0.0. No se usa en el caso «dirac».
+
+    Returns:
+        dict: Mallas ``x`` y ``t``, potencial muestreado ``V``, evolución
+        ``psi``, densidad de probabilidad y geometría de los obstáculos.
+        Incluye las poblaciones por región, la norma y el diagnóstico de
+        balance. Las estimaciones ``R_t``, ``T_t`` y sus valores finales
+        ``R`` y ``T`` son ``None`` si no se identifica un lado incidente.
+        Si se identifica, siguen siendo condicionales: la función no verifica
+        que la dispersión haya terminado ni que no haya retorno de las paredes.
+
+    Imprime el diagnóstico de incidencia y las poblaciones finales, y genera
+    gráficas de la densidad espaciotemporal y las poblaciones por región.
+    """
+    # Construye las mallas uniformes de espacio y tiempo.
+    x, t = _simulation_grid(params)     # función auxiliar definida antes
+    barrier = params.barrier            # parámetros de la configuracióñ de barrera
+
+    # Muestrea el potencial sobre la malla espacial según el tipo de estudio.
     if case_name == "dirac":
+        # La delta se sitúa en un nodo interior y se representa por un intervalo puntual.
         position = dirac_position(x, barrier.x1)
-        intervals = ((position, position),)
+        intervals = ((position, position),)     # un único intervalo con inicio = fin
         V = delta_dirac(x, barrier.V0, position)
         if position != barrier.x1:
             print(f"AVISO: posición de Dirac ajustada al nodo interior más cercano: {position}")
     else:
+        # Calcula los intervalos de los obstáculos antes de muestrear su potencial.
         intervals = lattice_intervals(barrier.x1, barrier.x2, n_obstacles, gap)
         V = sample_rectangles(x, barrier.V0, intervals)
 
+    # La región de interacción abarca desde el primer obstáculo hasta el último,
+    # incluidos los huecos entre ellos.
+    # Se recuerda que intervals es tuple(tuple([float,float])).
     x1, x2 = intervals[0][0], intervals[-1][1]
-    packets = _configured_packets(params)
+    packets = _configured_packets(params)  # a través de los parámetros genera los paquetes de onda
+
+    # Determina si la preparación permite identificar un lado de incidencia
+    # y muestra los avisos antes de iniciar la evolución.
     incidence_side, notices = _initial_incidence(x, packets, x1, x2)
     _print_incidence(incidence_side, notices)
+
+    # Construye el estado inicial en la malla, evoluciona con Crank–Nicolson
+    # y calcula la densidad de probabilidad |psi|² en cada instante.
     psi0 = build_initial_state((x,), packets)
     psi = crank_nicolson(x, t, psi0, V)
     probability = probability_density(psi)
+
+    # Integra la densidad por regiones, comprueba el balance con la norma
+    # y adjunta los datos de la simulación al resultado.
     result = _scattering_observables(x, psi, x1, x2, incidence_side, probability)
     result.update(
         x=x, t=t, V=V, psi=psi, probability=probability,
         x1=x1, x2=x2, intervals=intervals, V0=barrier.V0,
     )
 
+    # Resume las poblaciones del último instante y el mayor desajuste de balance.
     print(f"Región de interacción = [{x1:g}, {x2:g}]")
     _print_populations(result)
     print(f"Máxima diferencia entre balance y norma: {result['balance_error']:.3e}")
 
+    # Marca los límites de cada obstáculo en la gráfica espaciotemporal.
     starts, ends = zip(*intervals)
     plot_space_time(x, t, probability, starts, ends, study_case=case_name)
+
+    # Grafica las poblaciones espaciales sin etiquetarlas como R y T definitivos.
     plot_reflection_transmission(
         t, result["P_left"], result["P_right"],
         P_region=result["P_region"], P_total=result["P_total"],
