@@ -30,7 +30,8 @@ def init_run_directory(
     run_id: str | None = None,
 ) -> Path:
     """
-    Crea y activa la carpeta de salida de la ejecución actual.
+    Crea y activa la carpeta de salida de la ejecución actual a través de la
+    variable global _RUN_DIR.
 
     Si no se da run_id, el nombre se forma con la fecha, la hora y el estudio.
     Si se da, se sanea y se usa directamente como nombre de carpeta.

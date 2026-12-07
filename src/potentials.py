@@ -4,6 +4,11 @@ import numpy as np
 
 
 def _check_domain(x: np.ndarray, left: float, right: float) -> None:
+    """ Captación de errores sobre el array de posiciones para generar la barrera.
+
+    La barrera debe tener al menos un nodo espacial interior y el potencial debe
+    estar contenido dentro del dominio espacial.
+    """
     if x.size < 3:
         raise ValueError("La malla necesita al menos un nodo espacial interior.")
     if not x[0] <= left <= right <= x[-1]:
@@ -11,10 +16,22 @@ def _check_domain(x: np.ndarray, left: float, right: float) -> None:
 
 
 def dirac_position(x: np.ndarray, x0: float) -> float:
-    """Ajusta la delta al nodo más cercano que usa el Hamiltoniano."""
+    """ Ajusta la delta de Dirac al nodo más cercano que usa el Hamiltoniano.
+
+    Si el x0 cayese entre dos nodos, esta función elige el más cercano y sitúa
+    la delta en su posición.
+    """
     _check_domain(x, x0, x0)
+
+    # Comprobación de pertenencia al interior del dominio
     if not x[0] < x0 < x[-1]:
         raise ValueError("La delta de Dirac debe estar en el interior del dominio.")
+
+    # x[1:-1] contiene solo los nodos interiores, sin los dos extremos.
+    # np.abs calcula la distancia de cada uno a x0 y np.argmin devuelve
+    # el índice del más cercano dentro de ese tramo (el primero si hay empate).
+    # Sumamos 1 porque el tramo empieza en x[1], y devolvemos la posición
+    # del nodo en la malla original como float, no su índice.
     return float(x[1 + np.argmin(np.abs(x[1:-1] - x0))])
 
 
@@ -36,6 +53,7 @@ def lattice_intervals(
 ) -> tuple[tuple[float, float], ...]:
     """ Define las caras de la red, anclada en x1. Sin huecos hay una sola meseta. """
     width = x2 - x1     # anchura de la red
+
     # Casos de captación de errores
     if not np.isfinite(width) or width <= 0:
         raise ValueError("La anchura de las barreras debe ser positiva y finita.")
@@ -44,9 +62,9 @@ def lattice_intervals(
     if not np.isfinite(gap) or gap < 0:
         raise ValueError("La separación entre barreras debe ser finita y no negativa.")
     if n_obstacles == 1:
-        return ((x1, x2),)
+        return ((x1, x2),)  # una única barrera
     if gap == 0:
-        return ((x1, x2 + (n_obstacles - 1) * width),)
+        return ((x1, x2 + (n_obstacles - 1) * width),)  # una meseta de anchura proporcional al número de obstáculos de la red
 
     period = width + gap    # paso para generar la red equiespaciada
     # Iteramos un número fijo de obstáculos y generamos la tupla
@@ -118,6 +136,10 @@ def sample_rectangles(
     # Traducimos la máscara de booleanos active a valores de potencial: V0 donde es True, 0 donde es False.
     return np.where(active, V0, 0.0)
 
+
+# A partir de la función sample_rectangles() anterior es sencillo generar los
+# casos de barrera individual simple o red de barreras con un cierto gap y
+# número de obstáculos.
 
 def rectangular_barrier(
     x: np.ndarray,
