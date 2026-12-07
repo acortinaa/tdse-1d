@@ -148,7 +148,7 @@ Sin embargo, una onda plana no representa una partícula localizada espacialment
 
 Por el anterior motivo, se considera una superposición de ondas planas cuyos
 coeficientes presentan una distribución gaussiana alrededor de un número de onda
-central \(k_{0}\). El paquete de ondas inicial puede escribirse como
+central \(k_{0}\). El paquete de ondas inicial puede escribirse como~\cite{griffiths2018introduction}
 
 \begin{equation}
 \label{eq:gaussian-initial}
@@ -160,11 +160,29 @@ central \(k_{0}\). El paquete de ondas inicial puede escribirse como
 \exp(ik_0x),
 \end{equation}
 
-donde \(x_{0}\) representa la posición inicial del centro del paquete, \(k_{0}\) su número de onda central y \(\sigma\) caracteriza su anchura espacial.
+donde \(x_{0}\) representa la posición inicial del centro del paquete, \(k_{0}\) su número de onda central y \(\sigma\) es la desviación estándar inicial de la densidad de probabilidad \(|\psi(x,0)|^2\). Esta distribución gaussiana es de gran utilidad: permite disponer de una solución analítica y, al mismo tiempo, proporciona un estado inicial localizado que evoluciona en el tiempo de forma no trivial.
 
-La elección de esta distribución gaussiana es de gran utilidad: permite disponer de una solución analítica y, al mismo tiempo, proporciona un estado inicial localizado que evoluciona de forma no trivial.
+La transformada de Fourier del estado inicial \eqref{eq:gaussian-initial} es
+una gaussiana centrada en \(k_0\). Cada componente de número de onda \(k\)
+evoluciona con el factor \(\exp(-ik^2t/2)\), según la relación de dispersión
+\eqref{eq:dispersion}. Con la convención simétrica para la transformada,
+la evolución libre se obtiene mediante~\cite{griffiths2018introduction}
 
-La solución analítica correspondiente a una partícula libre puede expresarse como
+\begin{equation}
+\begin{aligned}
+\widehat{\psi}(k,0)
+&=\left(\frac{2\sigma^2}{\pi}\right)^{1/4}
+  \exp\left[-\sigma^2(k-k_0)^2-i(k-k_0)x_0\right],\\
+\psi(x,t)
+&=\frac{1}{\sqrt{2\pi}}\int_{-\infty}^{\infty}
+  \widehat{\psi}(k,0)\exp\left[i\left(kx-\frac{k^2t}{2}\right)\right]
+  \,\mathrm{d}k.
+\end{aligned}
+\end{equation}
+
+Al escribir \(k=k_0+q\), los términos del exponente que dependen de \(q\)
+quedan como \(-(\sigma^2+it/2)q^2+iq(x-x_0-k_0t)\). Al completar el cuadrado
+y evaluar la integral gaussiana se obtiene~\cite{griffiths2018introduction}
 
 \begin{equation}
 \label{eq:gaussian-solution}
@@ -180,9 +198,7 @@ i\left(k_0x-\frac{k_0^2t}{2}\right)
 \right].
 \end{equation}
 
-Esta solución permite utilizar el problema de la partícula libre como referencia para evaluar la precisión del método numérico.
-
-En particular, la posición media del paquete evoluciona según
+Esta solución analítica permite utilizar el problema de la partícula libre como referencia para evaluar la precisión del método numérico. En particular, la posición media del paquete evoluciona según
 
 \begin{equation}
 \label{eq:mean-position}
@@ -190,7 +206,6 @@ En particular, la posición media del paquete evoluciona según
 \end{equation}
 
 mientras que su anchura aumenta con el tiempo de acuerdo con
-
 \begin{equation}
 \label{eq:wavepacket-width}
 \sigma_x(t)=
@@ -199,6 +214,37 @@ mientras que su anchura aumenta con el tiempo de acuerdo con
 1+\frac{t^2}{4\sigma^4}
 }.
 \end{equation}
+
+\subsubsection{Superposición de paquetes gaussianos}
+
+La ecuación de Schrödinger libre \eqref{eq:schrodinger-dimensionless-free} es lineal, por lo que la suma de varios paquetes que la satisfacen también es una solución. Esta construcción permite preparar un estado con varios centros iniciales y con componentes que se propagan en sentidos opuestos. Se suman las amplitudes complejas, de modo que pueden aparecer términos de interferencia en la densidad de probabilidad cuando se solapan.~\cite{griffiths2018introduction}
+
+Para \(N\) paquetes de anchura inicial común \(\sigma\), se toma
+
+\begin{equation}
+\label{eq:gaussian-superposition}
+\Phi(x,t)=\sum_{j=0}^{N-1}
+    e^{-ik_jx_{0,j}}\psi_j(x,t),
+\qquad
+k_j=(-1)^j k_0,
+\end{equation}
+
+donde \(\psi_j\) es la expresión \eqref{eq:gaussian-solution} evaluada con
+centro inicial \(x_{0,j}\) y número de onda \(k_j\). El factor
+\(e^{-ik_jx_{0,j}}\) fija a cero la fase inicial de cada componente en su
+propio centro. En la malla finita se calcula el cuadrado de la norma
+inicial de la suma mediante la regla del trapecio y se usa el mismo factor
+de normalización en todos los instantes.
+
+\begin{equation}
+\label{eq:gaussian-superposition-normalized}
+\Psi(x,t)=\frac{\Phi(x,t)}{\sqrt{\mathcal N_0}},
+\qquad
+\mathcal N_0\simeq
+\int_{x_{\min}}^{x_{\max}}
+  \lvert\Phi(x',0)\rvert^2\,\mathrm{d}x'.
+\end{equation}
+
 \subsection{Discretización numérica. Esquema de Crank--Nicolson}
 \label{sec:orgb743f9b}
 
@@ -310,7 +356,15 @@ A partir de estos parámetros se construye el caso seleccionado por el usuario m
 
 Con independencia del caso concreto, el flujo de trabajo seguido es siempre el mismo. En primer lugar se construyen las mallas espacial y temporal a partir de los parámetros de configuración. A continuación se define el potencial \(V(x)\) y se genera el estado inicial \(\psi(x,0)\) como una superposición normalizada de paquetes gaussianos. El estado se evoluciona temporalmente mediante Crank--Nicolson y, sobre la solución obtenida, se calculan las magnitudes físicas de interés: densidad de probabilidad, normalización, posición media, anchura, reflexión, transmisión y probabilidad retenida en la región del potencial. Finalmente, se realiza el análisis de error y convergencia, se generan las figuras y se archiva un fichero de resultados con los parámetros efectivos de la ejecución. Toda esta organización permite repetir un experimento con una configuración distinta sin modificar el núcleo numérico y garantiza la trazabilidad y reproducibilidad de cada resultado.
 
-Atendiendo a este primer caso de partícula libre, su interés radica en que dispone de la solución analítica \eqref{eq:gaussian-solution}, lo que permite validar cuantitativamente la implementación antes de introducir potenciales externos.
+En el módulo \texttt{wave\_packet.py}, la función \texttt{wave\_packet}
+evalúa la solución \eqref{eq:gaussian-solution} de un paquete gaussiano
+libre a partir de sus parámetros. La función
+\texttt{wave\_packet\_superposition} combina uno o varios paquetes según
+\eqref{eq:gaussian-superposition} y evalúa el estado normalizado
+\eqref{eq:gaussian-superposition-normalized}. En el caso libre,
+\(\Psi(x,0)\) sirve como condición inicial para Crank--Nicolson y la
+evaluación de \(\Psi(x,t)\) en la misma malla proporciona la referencia
+analítica con la que se mide el error numérico.
 
 \subsubsection{Evolución espacio--temporal}
 
@@ -362,21 +416,21 @@ evaluado sobre la malla espacial. En el estudio de convergencia espacial se mant
 
 Los resultados se presentan en las Figuras~\ref{fig:conv-espacial} y~\ref{fig:conv-temporal}. En espacio, el ajuste sobre las cuatro mallas da \(p\approx 1.47\). Entre las dos mallas más finas, con \(\Delta x\approx 0.10\) y \(0.05\), el error disminuye de \(0.2554\) a \(0.0687\), lo que corresponde a un orden local de \(1.89\). El resultado se acerca así al segundo orden esperado a medida que se refina la malla. En tiempo, el ajuste da \(p\approx 2.07\) al comparar con la solución de referencia calculada con un paso temporal más fino.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
   \centering
   \includegraphics[width=0.72\linewidth]{../results/memoria_particula_libre/convergenciaespacial.pdf}
   \caption{Convergencia espacial del error \(L_2\). El ajuste sobre las cuatro mallas da \(p\approx 1.47\), y entre las dos más finas se obtiene un orden local de \(1.89\).}
   \label{fig:conv-espacial}
 \end{figure}
 
-\begin{figure}[htbp]
+\begin{figure}[H]
   \centering
   \includegraphics[width=0.72\linewidth]{../results/memoria_particula_libre/convergenciatemporal.pdf}
   \caption{Convergencia temporal del error \(L_2\). La pendiente estimada es \(p\approx 2.07\), próxima al orden dos del esquema de Crank--Nicolson.}
   \label{fig:conv-temporal}
 \end{figure}
 
-\begin{table}[htbp]
+\begin{table}[H]
   \centering
   \caption{\label{tab:convergencia}Órdenes de convergencia estimados para la partícula libre.}
   \begin{tabular}{|lcc|}
@@ -468,13 +522,13 @@ Los barridos muestran cómo cambia el reparto de probabilidad al modificar una s
 \subsection{Red de barreras}
 \label{sec:org258b63e}
 
-El estudio \texttt{lattice} repite \(n\) veces una barrera de anchura \(a=x_2-x_1\) y altura \(V_0\). El parámetro \texttt{gap} mide el hueco entre caras contiguas, por lo que las caras de la barrera \(i\) son \([x_1+ip,x_2+ip]\), con \(i=0,\ldots,n-1\) y \(p=a+\texttt{gap}\). Si el hueco es cero, los rectángulos forman una sola meseta de altura \(V_0\) y anchura \(na\). El programa usa los mismos intervalos para muestrear el potencial y delimitar la región central. Por tanto, \(P_{\mathrm{reg}}\) incluye tanto las barreras como los huecos.
+El estudio \texttt{lattice} repite \(n\) veces una barrera de anchura \(a=x_2-x_1\) y altura \(V_0\). El parámetro \texttt{gap} mide el hueco entre caras contiguas, por lo que las caras de la barrera \(i\) son \([x_1+ip,x_2+ip]\), con \(i=0,\ldots,n-1\) y \(p=a+\texttt{gap}\). Si el hueco es cero, los rectángulos forman una sola meseta de altura \(V_0\) y anchura \(n \cdot a\). El programa usa los mismos intervalos para muestrear el potencial y delimitar la región central. Por tanto, \(P_{\mathrm{reg}}\) incluye tanto las barreras como los huecos.
 
 El primer ejemplo tiene tres barreras de altura y anchura \(1\), con huecos de longitud \(2\). La primera ocupa \([-2,-1]\) y la red completa, \([-2,5]\). Se lanza un paquete desde \(x_0=-15\), con \(k_0=2\) y \(\sigma=1\), con un mallado de \(\Delta x=0.05\) y \(\Delta t=0.01\), manteniendo el dominio \([-40,40]\) y \(t_f=20\). La población final a la derecha pasó de \(0.628\) a \(0.693\). Al ampliar después el dominio a \([-60,70]\) con los mismos pasos finos, cada población final cambió en menos de \(1.5\times10^{-6}\).
 
 La Figura~\ref{fig:red-barreras} muestra la ejecución con la malla fina y el dominio ampliado. El mapa toma uno de cada dos nodos y uno de cada diez instantes para dibujar la densidad. Una malla más fina aporta más muestras a la figura y permite distinguir mejor las ramas que salen de la red y los máximos de densidad entre barreras. Estas ramas se forman por reflexiones y transmisiones sucesivas y pueden interferir cuando vuelven a encontrarse.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
   \centering
   \includegraphics[width=\linewidth]{../results/memoria_red_3_ampliada/red_de_barreras_ev_temporal.pdf}
   \caption{Evolución de un paquete incidente desde la izquierda sobre tres barreras, con \(\Delta x=0.05\), \(\Delta t=0.01\) y dominio \([-60,70]\). Las bandas marcan las barreras.}
@@ -483,16 +537,16 @@ La Figura~\ref{fig:red-barreras} muestra la ejecución con la malla fina y el do
 
 En la Figura~\ref{fig:red-reflexion-transmision} se puede observar como la población interior alcanza \(0.575\) en \(t=7.66\). A \(t=20\) quedan \(0.0317\) en la red, \(0.2748\) a la izquierda y \(0.6935\) a la derecha. Las tres poblaciones suman la norma, pero la red todavía no se ha vaciado ($P_{reg}\neq 0.0$). Por ello, las curvas indican el reparto de probabilidad hasta ese instante.
 
-\begin{figure}[htbp]
+\begin{figure}[H]
   \centering
   \includegraphics[width=0.86\linewidth]{../results/memoria_red_3_ampliada/reflection_transmission.pdf}
   \caption{Poblaciones espaciales en la misma ejecución. La región central abarca las tres barreras y los dos huecos entre ellas.}
   \label{fig:red-reflexion-transmision}
 \end{figure}
 
-La red de diez barreras ilustra por qué también hay que revisar la preparación inicial. Con \(V_0=1\), \(a=1\), \texttt{gap}\(=1\) y primera barrera en \([-0.5,0.5]\), la red se extiende hasta \(x=18.5\). Se usan \(\Delta x=0.05\), \(\Delta t=0.01\), el dominio \([-40,90]\) y dos paquetes en \(-15\) y \(15\), con momentos centrales \(+2\) y \(-2\). El segundo empieza dentro de la red. Por eso, la curva interior de la Figura~\ref{fig:red-10-poblaciones} parte cerca de \(0.5\). A \(t=20\), las poblaciones son \(0.554786\), \(0.179356\) y \(0.265858\), en orden de izquierda a derecha. La suma exterior \(0.820644\) deja fuera la probabilidad interior. En la implementación anterior, el valor exterior era \(0.820102\), pues también se omitían celdas junto a los cortes. La partición actual reproduce la norma a precisión de redondeo. Estas cifras describen el estado combinado de ambos paquetes.
+La red de diez barreras muestra por qué también hay que revisar la preparación inicial. Con \(V_0=1\), \(a=1\), \texttt{gap}\(=1\) y primera barrera en \([-0.5,0.5]\), la red se extiende hasta \(x=18.5\). Se usan \(\Delta x=0.05\), \(\Delta t=0.01\), el dominio \([-40,90]\) y dos paquetes en \(-15\) y \(15\), con momentos centrales \(+2\) y \(-2\). El segundo empieza dentro de la red. Por eso, la curva interior de la Figura~\ref{fig:red-10-poblaciones} parte cerca de \(0.5\). A \(t=20\), las poblaciones son \(0.554786\), \(0.179356\) y \(0.265858\), en orden de izquierda a derecha. La suma exterior \(0.820644\) deja fuera la probabilidad interior. En la implementación anterior realizada, el valor exterior era este mismo \(0.820102\), pues también se omitían celdas en la región interior. La partición en segmento izquierdo, interior y derecho actual reproduce la norma salvo por errores de redondeo, generalmente despreciables en los casos considerados. Estas cifras describen el estado combinado de ambos paquetes.
 
-\begin{figure}[htbp]
+\begin{figure}[h!]
   \centering
   \includegraphics[width=0.86\linewidth]{../results/memoria_red_10/reflection_transmission.pdf}
   \caption{Poblaciones espaciales de la red de diez barreras. Uno de los paquetes se prepara dentro de la red; la curva central muestra probabilidad interior desde el inicio.}
