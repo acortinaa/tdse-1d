@@ -40,9 +40,10 @@ python -m pip install "numpy>=2" scipy matplotlib pandas SciencePlots pillow
 El estilo de las figuras usa LaTeX para dibujar el texto. Hace falta tener una distribución de LaTeX disponible en el sistema.
 
 ```bash
-python src/main.py free                 # Partícula libre y convergencia
-python src/main.py barrier --V0 2       # Una barrera rectangular
-python src/batch_analysis.py            # Siete casos y dos figuras comparativas
+python src/main.py free                      # Partícula libre
+python src/main.py free --convergence-study  # Partícula libre y convergencia
+python src/main.py barrier --V0 2            # Una barrera rectangular
+python src/batch_analysis.py                 # Siete casos y dos figuras comparativas
 ```
 
 Para reproducir el caso de la animación principal:

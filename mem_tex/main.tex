@@ -316,7 +316,10 @@ En el estudio se buscará obtener una convergencia adecuada de los métodos num�
 \label{sec:orgb23dbd5}
 El primer caso de estudio será el de la partícula libre para el cual el potencial es nulo para todo \(x\) y \(t\). Como se ha visto anteriormente, la ecuación de Schrödinger en este caso se reduce a la ecuación \eqref{eq:schrodinger-free}. Se introducirán, a continuación, aspectos relevantes relativos al código.
 
-El primero de ellos será la definición de parámetros. Para ello, se ha optado por definir todos los valores necesarios para la correcta ejecución de los distintos estudios sobre una estructura de \texttt{dataclasses} y en un fichero aparte llamado \texttt{config.py}. Esta decisión se fundamenta en simplificar al máximo posible los argumentos de entrada de las distintas funciones que se construyan. Idealmente, los parámetros de entrada se definirán exclusivamente sobre este archivo. No obstante, también será posible indicar al programa un fichero de datos con un formato específico a través del cual el programa leerá y sustituirá dichos valores dentro de las propias \textit{dataclasses}. Se presentan las principales de estas estructuras junto con sus valores por defecto y el significado de cada una de ellas en el siguiente Cuadro~\ref{tab:parametros}:
+Los valores por defecto de cada estudio se definen en las \texttt{dataclasses}
+del módulo \texttt{config.py}. El usuario puede sustituir estos valores
+mediante argumentos de la línea de comandos. El Cuadro~\ref{tab:parametros}
+recoge los principales parámetros y su significado.
 
 \begin{table}[htbp]
   \caption{\label{tab:parametros}Parámetros de configuración de las simulaciones numéricas}
@@ -343,7 +346,9 @@ El primero de ellos será la definición de parámetros. Para ello, se ha optado
   \end{tabular}
 \end{table}
 
-A partir de estos parámetros se construye el caso seleccionado por el usuario mediante la interfaz de línea de comandos. Las ejecuciones concretas pueden sobrescribir cualquiera de estos valores; la configuración efectiva se archiva junto con los resultados de cada simulación. En este caso inicial de partícula libre, la ejecución corresponde con el caso \texttt{free}. El resto de casos principales considerados son:
+La opción \verb|--save-data| guarda los parámetros efectivos junto con los
+resultados. El caso de la partícula libre se selecciona con \texttt{free}.
+Se consideran los siguientes casos de estudio.
 
 \begin{itemize}
   \item \texttt{free}: partícula libre, con potencial nulo y solución analítica de referencia.
@@ -412,14 +417,35 @@ Para cuantificar la precisión del método se define el error en norma \(L_2\) e
     \,dx
   \right]^{1/2},
 \end{equation}
-evaluado sobre la malla espacial. En el estudio de convergencia espacial se mantiene fijo el paso temporal y se varía el número de puntos espaciales, mientras que en el estudio temporal se mantiene fija la malla espacial y se compara con una solución de referencia calculada con una resolución temporal más fina.
+evaluado en el instante final \(t_f=20\) sobre el dominio espacial
+\([-40,90]\). Para los ensayos de convergencia se aplica el mismo esquema
+de Crank--Nicolson en todas las mallas y se conserva solo el estado final.
 
-Los resultados se presentan en las Figuras~\ref{fig:conv-espacial} y~\ref{fig:conv-temporal}. En espacio, el ajuste sobre las cuatro mallas da \(p\approx 1.47\). Entre las dos mallas más finas, con \(\Delta x\approx 0.10\) y \(0.05\), el error disminuye de \(0.2554\) a \(0.0687\), lo que corresponde a un orden local de \(1.89\). El resultado se acerca así al segundo orden esperado a medida que se refina la malla. En tiempo, el ajuste da \(p\approx 2.07\) al comparar con la solución de referencia calculada con un paso temporal más fino.
+En el estudio espacial se fija \(\Delta t=0.0005\) y se ensayan seis
+valores de \(\Delta x\), desde \(0.40\) hasta \(0.0125\). La
+Figura~\ref{fig:conv-espacial} muestra que las dos mallas más gruesas se
+apartan de la tendencia de las cuatro más finas. El ajuste de
+\(\log E_{L_2}\) frente a \(\log\Delta x\) da \(p\approx 1.99\) para
+\(\Delta x\leq 0.10\), frente a \(1.75\) al incluir las seis mallas.
+Entre las dos más finas, el error baja de \(0.01598\) a \(0.004006\)
+al dividir \(\Delta x\) por dos, una reducción cercana a un factor
+cuatro. Repetir el cálculo con \(\Delta t=0.00025\) cambia el error en
+menos del 0.24\% en todas las mallas ensayadas. Esto indica que
+el error temporal tiene una contribución pequeña en el rango del ajuste
+espacial.
+
+En el estudio temporal se fija \(\Delta x=0.05\) y se compara cada
+solución final con una referencia numérica calculada con
+\(\Delta t_{\mathrm{ref}}\approx 0.005\). El ajuste sobre los cinco pasos
+temporales ensayados da \(p\approx 2.07\)
+(Figura~\ref{fig:conv-temporal}).
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=0.72\linewidth]{../results/memoria_particula_libre/convergenciaespacial.pdf}
-  \caption{Convergencia espacial del error \(L_2\). El ajuste sobre las cuatro mallas da \(p\approx 1.47\), y entre las dos más finas se obtiene un orden local de \(1.89\).}
+  \caption{Convergencia espacial del error \(L_2\) a \(\Delta t=0.0005\).
+  Se muestran las seis mallas. La recta discontinua ajusta las cuatro
+  más finas (\(\Delta x\leq 0.10\)) y da \(p\approx 1.99\).}
   \label{fig:conv-espacial}
 \end{figure}
 
@@ -437,7 +463,7 @@ Los resultados se presentan en las Figuras~\ref{fig:conv-espacial} y~\ref{fig:co
     \hline
     Estudio & Variable & Orden estimado \(p\)\\
     \hline
-    Convergencia espacial & \(\Delta x\) & 1.47\\
+    Convergencia espacial (cuatro mallas finas) & \(\Delta x\) & 1.99\\
     Convergencia temporal & \(\Delta t\) & 2.07\\
     \hline
   \end{tabular}
@@ -610,7 +636,7 @@ El lote permite comparar las formas de las curvas con una misma malla, pero la r
 \section{Conclusiones}
 \label{sec:org6b61ed8}
 
-En este trabajo se ha implementado un simulador unidimensional de la ecuación de Schrödinger dependiente del tiempo basado en el esquema de Crank--Nicolson. La comparación con la solución analítica de la partícula libre permite validar la posición media y el ensanchamiento del paquete. El error \(L_2\) muestra un orden temporal de \(2.07\). En espacio, el ajuste global da \(1.47\) y el orden local entre las dos mallas más finas es \(1.89\), próximo al segundo orden esperado.
+En este trabajo se ha implementado un simulador unidimensional de la ecuación de Schrödinger dependiente del tiempo basado en el esquema de Crank--Nicolson. La comparación con la solución analítica de la partícula libre permite validar la posición media y el ensanchamiento del paquete. El error \(L_2\) muestra un orden temporal de \(2.07\) y un orden espacial de \(1.99\) en las cuatro mallas más finas. La reducción del error espacial por un factor cercano a cuatro al dividir \(\Delta x\) por dos, junto con su escasa variación al reducir \(\Delta t\), respalda el segundo orden esperado en espacio.
 
 El reparto en tres regiones permite seguir la probabilidad durante todo el choque y verificar el balance de la Ecuación~\eqref{eq:balance-rpt}. En la barrera rectangular, cuando ha terminado la llegada de un único paquete y se han separado las ondas salientes, las poblaciones exteriores estiman la reflexión y la transmisión. Los barridos muestran cómo se desplaza el reparto hacia la izquierda al aumentar la altura en el rango estudiado. En las redes, una fracción apreciable puede permanecer en la región de interacción al tiempo final. Con incidencia bilateral o un paquete preparado dentro de la red, las poblaciones describen el estado conjunto.
 

@@ -269,7 +269,7 @@ Crank--Nicolson.
 ** Partícula libre
 El primer caso de estudio será el de la partícula libre para el cual el potencial es nulo para todo \( x \) y \( t \). Como se ha visto anteriormente, la ecuación de Schrödinger en este caso se reduce a la ecuación \eqref{eq:schrodinger-free}. Se introducirán, a continuación, aspectos relevantes relativos al código.
 
-El primero de ellos será la definición de parámetros. Para ello, se ha optado por definir todos los valores necesarios para la correcta ejecución de los distintos estudios sobre una estructura de \texttt{dataclasses} y en un fichero aparte llamado \texttt{config.py}. Esta decisión se fundamenta en simplificar al máximo posible los argumentos de entrada de las distintas funciones que se construyan. Idealmente, los parámetros de entrada se definirán exclusivamente sobre este archivo. Se presentan las principales \textit{dataclasses} con sus valores por defecto y el significado de cada una de ellas en el siguiente Cuadro \ref{tab:parametros}:
+Los valores por defecto de cada estudio se definen en las \texttt{dataclasses} del módulo \texttt{config.py}. El usuario puede sustituir estos valores mediante argumentos de la línea de comandos. El Cuadro \ref{tab:parametros} recoge los principales parámetros y su significado.
 
 #+CAPTION: Parámetros de configuración de las simulaciones numéricas
 #+NAME: tab:parametros

@@ -1,8 +1,9 @@
 import argparse
 import time
 from dataclasses import replace
+from functools import partial
 
-from config import Parameters, default_parameters, load_parameters
+from config import Parameters, default_parameters
 from output_paths import init_run_directory
 from studies import (run_all_studies, run_barrier_height_sweep,
                      run_barrier_lattice_study, run_barrier_study,
@@ -20,14 +21,6 @@ def main():
         type=str,
         default=None,
         help="Identificador personalizado del directorio de resultados.",
-    )
-
-    parser.add_argument(
-        "--read",
-        type=str,
-        default=None,
-        metavar="ARCHIVO",
-        help="Archivo .xyz, .csv o .txt con parámetros de la simulación.",
     )
 
     parser.add_argument(
@@ -60,6 +53,13 @@ def main():
     )
 
     parser.add_argument(
+        "--convergence-study",
+        "--convergence_study",
+        action="store_true",
+        help="Calcula la convergencia espacial y temporal en el caso free.",
+    )
+
+    parser.add_argument(
         "--animate",
         action="store_true",
         help="Generar una animación de la evolución temporal.",
@@ -72,7 +72,7 @@ def main():
         dest="packets",
         type=int,
         default=None,
-        help="Número de paquetes gaussianos (por defecto: 1 o el valor del archivo).",
+        help="Número de paquetes gaussianos (por defecto: 1).",
     )
 
     parser.add_argument(
@@ -188,30 +188,16 @@ def main():
         except ValueError as error:
             parser.error(str(error))
 
-    try:
-        base_params = (
-            load_parameters(args.read)
-            if args.read is not None
-            else default_parameters()
-        )
-    except (OSError, ValueError) as error:
-        parser.error(str(error))
-
+    base_params = default_parameters()
     packets = (
         args.packets if args.packets is not None else base_params.wave_packet.n_packets
     )
-    x0_values = (
-        args.x0
-        if args.x0 is not None
-        else (base_params.wave_packet.x0_positions or None)
-    )
-
     # Validación de argumentos
     if packets < 1:
         parser.error("--number-packets debe ser un entero positivo.")
 
-    if x0_values is not None:
-        if len(x0_values) != packets:
+    if args.x0 is not None:
+        if len(args.x0) != packets:
             parser.error("--x0 debe indicar exactamente una posición por paquete.")
     elif packets > 1:
         parser.error(
@@ -274,8 +260,11 @@ def main():
     print(f"\nDirectorio de resultados: {run_dir}")
 
     studies = {
-        # Casos unidimensionales
-        "free": run_free_particle_study,
+        # Usamos partial() de functools: crea una función con un argumento ya
+        # fijado bool: convergence_study, explícito en la definición de la
+        # función. El valor de este booleano se obtiene directamente de la
+        # presencia o no de la flag asociada.
+        "free": partial(run_free_particle_study, convergence_study=args.convergence_study),
         "barrier": run_barrier_study,
         "barrier_height_sweep": run_barrier_height_sweep,
         "barrier_width_sweep": run_barrier_width_sweep,
@@ -334,11 +323,7 @@ def main():
         base_params.wave_packet,
         n_packets=packets,
         # Modificamos posiciones iniciales en caso de recibir el argumento --x0.
-        x0_positions=(
-            tuple(args.x0)
-            if args.x0 is not None
-            else base_params.wave_packet.x0_positions
-        ),
+        x0_positions=tuple(args.x0 or ()),
     )
 
     if args.x0 is not None:
@@ -356,6 +341,9 @@ def main():
             sigma=args.sigma,
         )
 
+    # Definición del diccionario que acumule cambios en el grid por defecto.
+    # Posteriormente se desempaquetan y se usa replace() para sustituir dichos
+    # valores en los parámetros del caso especificado.
     grid_overrides = {}
 
     if args.tf is not None:
@@ -422,6 +410,8 @@ def main():
             case_name=args.study,
         )
     end_time_simulation = time.time()
+
+    # Tiempo de ejecución total
     print(
         f"Tiempo de ejecución:    {(end_time_simulation - start_time_simulation):.4f} segundos"
     )

@@ -1,3 +1,5 @@
+from math import ceil
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -13,40 +15,28 @@ def _squared_norm(x: np.ndarray, psi: np.ndarray) -> np.ndarray | np.floating:
     return np.trapezoid(np.abs(psi) ** 2, x)
 
 
-def _resolutions(max_points: int, factors: tuple[float, ...]) -> list[int]:
-    """ Devuelve resoluciones únicas en orden ascendente.
+def _resolutions(base: int, factors: tuple[float, ...]) -> list[int]:
+    """Devuelve resoluciones únicas en orden ascendente.
 
-    Multiplica `max_points` por cada factor, redondea el resultado y aplica
-    un mínimo de 100 puntos por resolución.
+    Aplica cada factor al tamaño de referencia y redondea a un mínimo de
+    100 puntos o intervalos, según la magnitud de entrada.
     """
-    # Siendo factors una lista de floats:
-    return sorted({max(100, round(max_points * factor)) for factor in factors})
+    return sorted({max(100, round(base * factor)) for factor in factors})
 
 
-def _crank_nicolson_final(x: np.ndarray, t: np.ndarray, psi0: np.ndarray) -> np.ndarray:
-    """Evoluciona ``psi0`` con potencial nulo y devuelve el último estado."""
-    # La copia permite conservar esa fila sin retener toda la evolución.
-    return crank_nicolson(x, t, psi0, np.zeros_like(x))[-1].copy()
+def _convergence_fit(df: pd.DataFrame, column: str) -> tuple[float, float]:
+    """Ajusta log(error_L2) frente a log del paso de malla.
 
-
-def _convergence_order(df: pd.DataFrame, column: str) -> float:
-    """ Estima el orden de convergencia con un ajuste lineal de log(error_L2)
-    frente a log del paso (columna `column`, p. ej., `dx` o `dt`).
-
-    Devuelve la pendiente usando solo pares finitos y positivos, o NaN si
-    hay menos de dos.
+    Devuelve la pendiente y la ordenada en el origen usando pares finitos
+    y positivos. Ambos valores son NaN si hay menos de dos pares válidos.
     """
-    # Conversión a arrays de numpy
     step = df[column].to_numpy()
     error = df["error_L2"].to_numpy()
-    # Verificaciones de step y error
     valid = np.isfinite(step) & np.isfinite(error) & (step > 0) & (error > 0)
-    if np.count_nonzero(valid) < 2: # si se cumple al menos una devuelve NaN
-        return np.nan
-    # Usamos np.polyfit(, 1) sobre dos arrays con transformación logarítmica
-    # para obtener la regresión lineal correspondiente. Nos interesa únicamente
-    # la pendiente (argumento [0]).
-    return float(np.polyfit(np.log(step[valid]), np.log(error[valid]), 1)[0])
+    if np.count_nonzero(valid) < 2:
+        return np.nan, np.nan
+    order, intercept = np.polyfit(np.log(step[valid]), np.log(error[valid]), 1)
+    return float(order), float(intercept)
 
 
 def _plot_error(
@@ -57,6 +47,7 @@ def _plot_error(
     filename: str,
     *,  # indica que necesariamente los siguientes parámetros han de ser pasados por nombre
     logarithmic: bool = False,
+    fit_curve: tuple[np.ndarray, np.ndarray] | None = None,
 ) -> None:
     """Guarda una gráfica del error L2 en función del tiempo o del paso de malla.
 
@@ -76,6 +67,8 @@ def _plot_error(
     logarithmic : bool, optional
         Con ``True`` usa escala logarítmica en ambos ejes para la convergencia.
         Por defecto usa escala lineal. Se pasa por nombre.
+    fit_curve : tuple de np.ndarray, optional
+        Pasos y errores ajustados para dibujar la recta en la gráfica logarítmica.
     """
     fig, ax = plt.subplots()
     if logarithmic:
@@ -84,6 +77,10 @@ def _plot_error(
             df[column], df["error_L2"], linestyle="None", marker="s",
             markerfacecolor="white", markeredgecolor="black",
         )
+        if fit_curve is not None:
+            ax.loglog(*fit_curve, linestyle="--", color="black", label="Ajuste")
+            ax.set_xticks(df[column], labels=[f"{step:.4g}" for step in df[column]])
+            ax.legend()
     else:
         # La línea discontinua une los errores de instantes sucesivos.
         ax.plot(df[column], df["error_L2"], linestyle="--", color="black")
@@ -102,12 +99,15 @@ def numerical_analysis_cranknicolson(
     psi_numerica: np.ndarray,
     params: Parameters,
     PLOT_CONDITION: bool = True,
+    *,
+    convergence_study: bool = True,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """Devuelve error y norma por instante y las tablas de convergencia.
 
     Las soluciones de entrada tienen forma ``(nt, nx)``. Las tablas de
     convergencia recogen el error final al refinar la malla espacial o temporal.
-    Con ``PLOT_CONDITION=True`` se guardan las tres figuras en PDF.
+    Con ``convergence_study=False`` se devuelve el análisis por instante y
+    dos tablas de convergencia vacías. ``PLOT_CONDITION`` habilita los PDF.
     """
     # Construye un DataFrame con los datos de t, normalization, error_L2
     df_analysis = pd.DataFrame(
@@ -120,6 +120,17 @@ def numerical_analysis_cranknicolson(
         }
     )
 
+    print(f"\nAnálisis durante la simulación:\n{df_analysis}")
+    if PLOT_CONDITION:
+        _plot_error(df_analysis, "t", "$t$", r"Error $L_2$ frente al tiempo", "errorL2_t.pdf")
+
+    if not convergence_study:
+        return (
+            df_analysis,
+            pd.DataFrame(columns=["Nx", "dx", "error_L2"]),
+            pd.DataFrame(columns=["Nt", "dt", "error_L2"]),
+        )
+
     # Unpacking de parámetros
     grid, packet = params.grid, params.wave_packet
     xmin, xmax, tf = grid.xmin, grid.xmax, grid.tf
@@ -130,17 +141,26 @@ def numerical_analysis_cranknicolson(
     def analytical(x_grid: np.ndarray, time: float) -> np.ndarray:
         return wave_packet_superposition(x_grid, time, positions, k0, sigma)
 
-    # Fija las resoluciones máximas del estudio en al menos 800 puntos espaciales y 2000 temporales.
-    nx_max, nt_max = max(grid.nx, 800), max(grid.nt, 2000)
+    nx_base, nt_max = max(grid.nx, 800), max(grid.nt, 2000)
 
     ### ESTUDIO DE MALLA ESPACIAL ###
-    # Paso temporal fijo y referencia analítica en cada malla espacial.
-    t_spatial = np.linspace(0, tf, nt_max)
+    # Varía los intervalos para que duplicar su número divida dx por dos.
+    intervals = _resolutions(nx_base - 1, (0.125, 0.25, 0.5, 1.0, 2.0, 4.0))
+    dx_min = (xmax - xmin) / intervals[-1]
+
+    # Limita dt a dx_min / 25 para reducir la contribución temporal al error.
+    dt_limit = dx_min / 25
+    spatial_steps = max(nt_max - 1, ceil(tf / dt_limit))
+    t_spatial = np.linspace(0, tf, spatial_steps + 1)
+    dt_spatial = t_spatial[1] - t_spatial[0]
     spatial_rows = []
-    for nx in _resolutions(nx_max, (0.125, 0.25, 0.5, 1.0)):
+    for n_intervals in intervals:
+        nx = n_intervals + 1
         x_grid = np.linspace(xmin, xmax, nx)
         psi0 = analytical(x_grid, 0)
-        psi_numerica_final = _crank_nicolson_final(x_grid, t_spatial, psi0)
+        psi_numerica_final = crank_nicolson(
+            x_grid, t_spatial, psi0, np.zeros_like(x_grid), final_only=True
+        )
         psi_analitica_final = analytical(x_grid, tf)
         error = np.sqrt(_squared_norm(x_grid, psi_numerica_final - psi_analitica_final))
         spatial_rows.append((nx, x_grid[1] - x_grid[0], error))
@@ -148,38 +168,44 @@ def numerical_analysis_cranknicolson(
 
     ### ESTUDIO DE MALLA TEMPORAL ###
     # Malla espacial fija y referencia numérica con el doble de puntos temporales.
-    x_grid = np.linspace(xmin, xmax, nx_max)
+    x_grid = np.linspace(xmin, xmax, nx_base)
     psi0 = analytical(x_grid, 0)
+    potential = np.zeros_like(x_grid)
     t_reference = np.linspace(0, tf, 2 * nt_max)
-    psi_reference = _crank_nicolson_final(x_grid, t_reference, psi0)
+    psi_reference = crank_nicolson(x_grid, t_reference, psi0, potential, final_only=True)
 
     # Varía solo la malla temporal y compara cada estado final con la misma referencia.
     temporal_rows = []
     for nt in _resolutions(nt_max, (0.125, 0.25, 0.5, 0.75, 1.0)):
         t_grid = np.linspace(0, tf, nt)
-        psi_numerica_final = _crank_nicolson_final(x_grid, t_grid, psi0)
+        dt = t_grid[1] - t_grid[0]
+        psi_numerica_final = crank_nicolson(x_grid, t_grid, psi0, potential, final_only=True)
         error = np.sqrt(_squared_norm(x_grid, psi_numerica_final - psi_reference))
-        temporal_rows.append((nt, t_grid[1] - t_grid[0], error))
+        temporal_rows.append((nt, dt, error))
     df_temporal = pd.DataFrame(temporal_rows, columns=["Nt", "dt", "error_L2"])
 
-    # Estima cada orden como la pendiente del ajuste de log(error) frente a log(dx) o log(dt).
-    spatial_order = _convergence_order(df_spatial, "dx")
-    temporal_order = _convergence_order(df_temporal, "dt")
+    # Ajusta el orden espacial sobre las cuatro mallas más finas.
+    finest = df_spatial.tail(4)
+    spatial_order, spatial_intercept = _convergence_fit(finest, "dx")
+    temporal_order, _ = _convergence_fit(df_temporal, "dt")
 
-    # Muestra las tres tablas y los órdenes de convergencia estimados.
-    print(f"\nAnálisis durante la simulación:\n{df_analysis}")
-    print(f"\nConvergencia espacial:\n{df_spatial}")
-    print(f"Orden espacial aproximado: {spatial_order:.2f}")
+    # Muestra las tablas y los órdenes de convergencia estimados.
+    print(f"\nConvergencia espacial (dt = {dt_spatial:.6g}):\n{df_spatial}")
+    print(f"Orden espacial aproximado: {spatial_order:.2f} (cuatro mallas más finas)")
     print(f"\nConvergencia temporal:\n{df_temporal}")
     print(f"Orden temporal aproximado: {temporal_order:.2f}")
 
-    # Si se solicitan gráficos, guarda el error por instante y las dos curvas de convergencia en PDF.
+    # Guarda las dos curvas de convergencia si se solicitan gráficos.
     if PLOT_CONDITION:
-        _plot_error(df_analysis, "t", "$t$", r"Error $L_2$ frente al tiempo", "errorL2_t.pdf")
+        fit_curve = None
+        if np.isfinite(spatial_order):
+            dx_fit = finest["dx"].to_numpy()
+            error_fit = np.exp(spatial_intercept + spatial_order * np.log(dx_fit))
+            fit_curve = (dx_fit, error_fit)
         _plot_error(
             df_spatial, "dx", r"$\Delta x$",
             rf"Convergencia espacial ($p \approx {spatial_order:.2f}$)",
-            "convergenciaespacial.pdf", logarithmic=True,
+            "convergenciaespacial.pdf", logarithmic=True, fit_curve=fit_curve,
         )
         _plot_error(
             df_temporal, "dt", r"$\Delta t$",

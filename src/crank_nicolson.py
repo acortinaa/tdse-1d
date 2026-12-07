@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 import numpy as np
 from scipy.sparse import diags  # Construye una matriz a partir de sus diagonales
-from scipy.sparse.linalg import spsolve  # Resuelve un sistema lineal de la forma Ax = b
+from scipy.sparse.linalg import splu
 
 
 def crank_nicolson(
@@ -9,6 +9,9 @@ def crank_nicolson(
     t: np.ndarray,
     psi0: np.ndarray,
     V: np.ndarray,
+    *,      # implica necesariamente indicar el nombre al llamar a los valores de los
+            # argumentos siguientes
+    final_only: bool = False,
 ) -> np.ndarray:
     """
     Resuelve numéricamente la ecuación de Schrödinger dependiente del
@@ -32,23 +35,34 @@ def crank_nicolson(
         Función de onda inicial, evaluada sobre el mallado espacial.
     V : np.ndarray
         Potencial externo evaluado sobre el mallado espacial.
+    final_only : bool, optional
+        Si es True, devuelve solo la función de onda del último instante.
+        Especialmente útil si se busca realizar un estudio de convergencia en el
+        que solo interesase el último valor de estado. Si no, una malla muy fina
+        implicaría un almacenamiento en memoria muy pesado de hasta varios GB.
 
     Returns
     -------
     np.ndarray
         Matriz compleja de dimensiones (len(t), len(x)) que contiene
         la evolución temporal de la función de onda. Cada fila
-        corresponde a un instante y cada columna a una posición.
+        corresponde a un instante y cada columna a una posición. Con
+        final_only=True, el resultado es un vector de longitud len(x).
     """
 
     # Discretización espacial y temporal.
     delta_x = x[1] - x[0]
     delta_t = t[1] - t[0]
 
-    # Inicializamos la matriz de evolución temporal y aplicamos
-    # la condición inicial en los puntos interiores del dominio.
-    psi = np.zeros((len(t), len(x)), dtype=complex)
-    psi[0, 1:-1] = psi0[1:-1]
+    # Los extremos permanecen a cero y solo se guardan las filas solicitadas.
+    state = np.zeros(len(x), dtype=complex)
+    state[1:-1] = psi0[1:-1]
+    history = None
+
+    # Si se indica final_only = False se almacena en el primer valor de history el estado:
+    if not final_only:
+        history = np.empty((len(t), len(x)), dtype=complex)
+        history[0] = state
 
     # Parámetro auxiliar para la expresión de las matrices.
     r = delta_t / (4 * delta_x**2)
@@ -71,9 +85,13 @@ def crank_nicolson(
     A = diags([off_A, main_A, off_A], [-1, 0, 1], format="csc")
     B = diags([off_B, main_B, off_B], [-1, 0, 1], format="csc")
 
-    # Avanzamos temporalmente resolviendo A * psi(n+1) = B * psi(n).
-    for i in range(len(t) - 1):
-        rhs = B @ psi[i, 1:-1]
-        psi[i + 1, 1:-1] = spsolve(A, rhs)
+    # A es constante y su factorización se reutiliza en todos los pasos.
+    solve = splu(A).solve
+    for i in range(1, len(t)):
+        rhs = B @ state[1:-1]
+        state[1:-1] = solve(rhs)
+        if history is not None:
+            # si final_only = False se guarda iterativamente el estado para cada paso del método
+            history[i] = state
 
-    return psi
+    return state if history is None else history

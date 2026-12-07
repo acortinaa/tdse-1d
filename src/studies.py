@@ -230,7 +230,7 @@ def _print_populations(result, prefix=""):
 
 
 # CASO 1: Partícula libre
-def run_free_particle_study(params: Parameters):
+def run_free_particle_study(params: Parameters, *, convergence_study: bool = False):
     x, t = _simulation_grid(params)
     positions = _packet_positions(params)
 
@@ -300,6 +300,7 @@ def run_free_particle_study(params: Parameters):
         psi_numerical,
         params=params,
         PLOT_CONDITION=True,
+        convergence_study=convergence_study,
     )
 
     # Calculamos la probabilidad
