@@ -58,53 +58,44 @@ def _simulation_grid(params):
     espaciados de xmin a xmax y de tmin a tmax, con pasos de nx y nt dados por
     los parámetros.
     """
+    # Obtención de parámetros del mallado
     grid = params.grid
+
+    # Comprobaciones básicas de forma
     if not np.all(np.isfinite([grid.xmin, grid.xmax, grid.tf, grid.dx_target, grid.dt_target])):
         raise ValueError("Los parámetros de malla deben ser finitos.")
     if grid.xmin >= grid.xmax or min(grid.tf, grid.dx_target, grid.dt_target) <= 0:
         raise ValueError("El dominio debe estar ordenado y tf, dx y dt deben ser positivos.")
     if grid.nx < 3:
         raise ValueError("La malla necesita al menos un nodo espacial interior.")
+
+    # Mallado ordenado con linspace
     return np.linspace(grid.xmin, grid.xmax, grid.nx), np.linspace(0, grid.tf, grid.nt)
 
 
-# Umbral para advertir de contaminación inicial, no de fin de dispersión.
-INITIAL_TAIL_TOLERANCE = 1e-3
-
-
 def _initial_incidence(x, packets, x1, x2):
-    """Determina si la preparación inicial permite identificar un lado incidente.
+    """ Devuelve el lado incidente y los avisos sobre el estado inicial.
 
-    Args:
-        x: Malla espacial unidimensional, uniforme y creciente, con al menos
-            dos nodos. Sus extremos delimitan el dominio de simulación.
-        packets: Secuencia de paquetes gaussianos iniciales.
-        x1, x2: Límites izquierdo y derecho de la región de interacción.
-            Un centro situado justo en un límite se considera dentro.
-
-    Returns:
-        tuple: Par ``(side, notices)``. ``side`` es ``"left"`` o ``"right"``
-        si hay un solo paquete y supera las comprobaciones; en caso contrario,
-        es ``None``. ``notices`` contiene los avisos del diagnóstico.
-
-    Solo se evalúa el estado inicial. Identificar un lado incidente no garantiza
-    que la dispersión haya terminado ni que no haya reflexiones de contorno.
+    Solo se asigna un lado a un paquete único dirigido hacia la región
+    cuando la preparación inicial supera todas las comprobaciones.
     """
-    sides = []
+
+    # Fracción máxima de las colas en los diagnósticos de incidencia inicial.
+    INITIAL_TAIL_TOLERANCE = 1e-3
+
+    incoming_sides = set()
     notices = []
-    compatible = True
 
     for i, packet in enumerate(packets, 1):
         center, k0, sigma = packet.center[0], packet.k0[0], packet.sigma[0]
 
-        # Evalúa cada gaussiana por separado sobre la malla, sin interferencia
-        # con los demás paquetes de la superposición.
+        # Mide las colas de cada paquete por separado.
         left, middle, right = spatial_populations(
             x, probability_density(gaussian_packet((x,), packet)), x1, x2,
         )
 
-        # El signo de k0 indica si el paquete se dirige hacia la región:
-        # positivo desde la izquierda y negativo desde la derecha.
+        # Desde la izquierda se incide con k0 positivo y desde la derecha con k0 negativo.
+        # Son condiciones sobre la posición inicial del paquete con respecto a la región de potencial.
         if center < x1:
             side, incoming, opposite = "left", k0 > 0, right
         elif center > x2:
@@ -113,81 +104,67 @@ def _initial_incidence(x, packets, x1, x2):
             side, incoming, opposite = None, False, 0.0
             notices.append(f"El paquete {i} está inicialmente centrado dentro de la región.")
 
-        if side and incoming:
-            sides.append(side)
+        if incoming:
+            incoming_sides.add(side)
         elif side:
             reason = "se aleja del potencial" if k0 else "no tiene momento central incidente"
             notices.append(f"El paquete {i} {reason}.")
-        compatible = compatible and incoming
-
-        # Comprueba cuánta probabilidad ya está dentro de la región o al otro
-        # lado antes de que comience la evolución.
         if middle + opposite > INITIAL_TAIL_TOLERANCE:
-            compatible = False
             fraction = f"El paquete {i} tiene inicialmente {middle:.2%} dentro de la región"
             if side:
                 fraction += f" y {opposite:.2%} en el exterior opuesto"
             notices.append(fraction + ".")
 
-        # Aunque k0 apunte hacia la región, la gaussiana en momento puede
-        # contener una fracción apreciable con el signo contrario.
+        # Comprueba las colas en momento y las que quedan fuera de la malla.
+        scale = sqrt(2) * sigma
         wrong_momentum = 0.5 * erfc(sqrt(2) * abs(k0) * sigma)
         if incoming and wrong_momentum > INITIAL_TAIL_TOLERANCE:
-            compatible = False
             notices.append(f"El paquete {i} tiene un {wrong_momentum:.2%} de momento contraincidente.")
 
-        # Integra analíticamente las dos colas espaciales que la malla no cubre.
-        outside = 0.5 * (
-            erfc((center - x[0]) / (sqrt(2) * sigma))
-            + erfc((x[-1] - center) / (sqrt(2) * sigma))
-        )
+        outside = 0.5 * (erfc((center - x[0]) / scale) + erfc((x[-1] - center) / scale))
         if outside > INITIAL_TAIL_TOLERANCE:
-            compatible = False
             notices.append(f"El dominio recorta un {outside:.2%} del paquete inicial {i}.")
 
-    if set(sides) == {"left", "right"}:
+    if incoming_sides == {"left", "right"}:
         notices.append("Hay incidencia desde ambos lados en una superposición coherente.")
     if len(packets) > 1:
         notices.append("Las poblaciones corresponden al estado combinado de varios paquetes.")
 
-    # Usa como margen mínimo el mayor entre el paso de malla y la anchura
-    # inicial del paquete más ancho. Es un criterio de proximidad a las paredes.
+    # Mide la separación mínima entre la región de interacción y las paredes.
     clearance = max(x[1] - x[0], max(packet.sigma[0] for packet in packets))
     if min(x1 - x[0], x[-1] - x2) <= clearance:
-        compatible = False
         notices.append(
             "La distancia a una pared es como máximo una anchura inicial del paquete "
             "o un paso de malla. "
             "Las reflexiones de contorno pueden solaparse con la dispersión."
         )
 
-    # No asigna un lado a una superposición, aunque todos los paquetes
-    # incidan desde el mismo lado.
-    side = sides[0] if compatible and len(packets) == 1 else None
+    side = next(iter(incoming_sides), None) if len(packets) == 1 and not notices else None
     return side, notices
 
 
-def _scattering_observables(x, psi, x1, x2, incidence_side, probability=None):
-    """Calcula poblaciones y estimaciones de R y T condicionadas a la separación."""
-    if probability is None:
-        probability = probability_density(psi)
+def _scattering_observables(x, psi, x1, x2, incidence_side):
+    """ Devuelve las poblaciones y la densidad de la que se obtienen. """
+    probability = probability_density(psi)  # np.abs(psi) ** 2
+    total = normalization(x, psi, probability=probability)  # psi normalizada
+
+    # Separación de poblaciones
     left, region, right = spatial_populations(x, probability, x1, x2)
-    total = normalization(x, psi, probability=probability)
-    balance_error = float(np.max(np.abs(left + region + right - total)))
+    balance = left + region + right
     if incidence_side == "left":
         R_t, T_t = left, right
     elif incidence_side == "right":
         R_t, T_t = right, left
     else:
         R_t = T_t = None
-    return {
+    observables = {
         "P_left": left,
         "P_region": region,
         "P_right": right,
         "P_total": total,
         "normalization": total,
-        "balance_error": balance_error,
-        "balance_ok": bool(np.allclose(left + region + right, total, rtol=1e-12, atol=1e-14)),
+        "balance_error": float(np.max(np.abs(balance - total))),
+        "balance_ok": bool(np.allclose(balance, total, rtol=1e-12, atol=1e-14)),
         "incident_side": incidence_side,
         "scattering_status": "conditional" if incidence_side else "spatial_only",
         # Claves históricas: candidatos condicionales, no coeficientes certificados.
@@ -196,6 +173,7 @@ def _scattering_observables(x, psi, x1, x2, incidence_side, probability=None):
         "R": float(R_t[-1]) if R_t is not None else None,
         "T": float(T_t[-1]) if T_t is not None else None,
     }
+    return observables, probability
 
 
 def _print_incidence(incidence_side, notices):
@@ -392,15 +370,10 @@ def _run_scattering_study(params, case_name, *, n_obstacles=1, gap=0.0):
     incidence_side, notices = _initial_incidence(x, packets, x1, x2)
     _print_incidence(incidence_side, notices)
 
-    # Construye el estado inicial en la malla, evoluciona con Crank–Nicolson
-    # y calcula la densidad de probabilidad |psi|² en cada instante.
+    # Evoluciona el estado inicial y mide las poblaciones por regiones.
     psi0 = build_initial_state((x,), packets)
     psi = crank_nicolson(x, t, psi0, V)
-    probability = probability_density(psi)
-
-    # Integra la densidad por regiones, comprueba el balance con la norma
-    # y adjunta los datos de la simulación al resultado.
-    result = _scattering_observables(x, psi, x1, x2, incidence_side, probability)
+    result, probability = _scattering_observables(x, psi, x1, x2, incidence_side)
     result.update(
         x=x, t=t, V=V, psi=psi, probability=probability,
         x1=x1, x2=x2, intervals=intervals, V0=barrier.V0,
@@ -457,8 +430,9 @@ def _run_barrier_sweep(params, cases, labels):
             _print_incidence(incidence_side, notices)
             reported.add(diagnosis)
 
-        psi_final = crank_nicolson(x, t, psi0, V)[-1:].copy()
-        row = _scattering_observables(x, psi_final, x1, x2, incidence_side)
+        # Cada punto del barrido usa solo el estado final.
+        psi_final = crank_nicolson(x, t, psi0, V, final_only=True)
+        row, _ = _scattering_observables(x, psi_final[None, :], x1, x2, incidence_side)
         _print_populations(row, prefix=f"{label} | ")
         rows.append(row)
 
@@ -467,12 +441,15 @@ def _run_barrier_sweep(params, cases, labels):
         for key in ("P_left", "P_region", "P_right", "P_total", "normalization")
     }
     for key in ("R", "T"):
-        result[key] = np.array([np.nan if row[key] is None else row[key] for row in rows])
+        # La conversión a float representa las estimaciones ausentes con NaN.
+        result[key] = np.array([row[key] for row in rows], dtype=float)
     result["R_plus_T"] = result["R"] + result["T"]
     return result
 
 
 def run_barrier_height_sweep(params: Parameters):
+    """ Lanza la simulación por barrido de alturas de la barrera de potencial
+    entre una lista fijada de valores (values). """
     barrier = params.barrier
     values = np.array([0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 4.0])
     result = _run_barrier_sweep(
@@ -488,6 +465,8 @@ def run_barrier_height_sweep(params: Parameters):
 
 
 def run_barrier_width_sweep(params: Parameters):
+    """ Lanza la simulación por barrido de anchuras la barrera de potencial
+    entre una lista fijada de valores (values). """
     barrier = params.barrier
     values = np.array([0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 2.5, 3.0])
     # Comprobamos también la geometría base antes de variar su anchura.

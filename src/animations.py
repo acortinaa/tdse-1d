@@ -1,5 +1,6 @@
 from output_paths import output_file
-from analysis import normalization, spatial_populations
+from analysis import spatial_populations
+from plotting import _plot_populations
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -14,7 +15,7 @@ def animate_time_evolution(
     fps: int = 12,
     dpi: int = 300,
 ) -> None:
-    """Genera un GIF con la evolución temporal de la simulación.
+    """ Anima el perfil, el mapa espacio-temporal y las poblaciones.
 
     Si no se indica output_path, el GIF se guarda en el directorio de la
     ejecución con un nombre según case_name. Si la ruta no acaba en .gif,
@@ -28,6 +29,7 @@ def animate_time_evolution(
 
     # Si no se especifica una ruta, utilizar el directorio de esta ejecución
     if output_path is None:
+        # Obtener el caso específico a partir del diccionario de filenames
         output_path = filenames.get(case_name, f"{case_name}_animacion.gif")
     else:
         output_path = str(output_path)
@@ -36,7 +38,8 @@ def animate_time_evolution(
     if not output_path.lower().endswith(".gif"):
         output_path = f"{output_path}.gif"
 
-    output_path = output_file(output_path)
+    # Garantizamos que se guarde correctamente en la carpeta contenedora de resultados
+    output_path = output_file(output_path)  # de output_paths.py
 
     # Comprobamos que disponemos de los datos necesarios
     required = ("x", "t", "V", "probability", "x1", "x2")
@@ -55,10 +58,6 @@ def animate_time_evolution(
     x2 = float(results["x2"])
 
     # Comprobaciones básicas antes de animar
-    if probability.shape != (len(t), len(x)):
-        raise ValueError("La forma de probability debe ser (len(t), len(x)).")
-    if V.shape != x.shape:
-        raise ValueError("El potencial V debe tener la misma forma que x.")
     if len(x) < 2 or len(t) < 2:
         raise ValueError("Se necesitan al menos dos puntos en cada eje.")
     if max_frames < 2 or fps < 1 or dpi < 40:
@@ -81,32 +80,29 @@ def animate_time_evolution(
     x_map = x[x_indices]
     t_map = t[t_indices]
 
+    # Necesitamos construir el mapa para pasarselo a imshow() y hacer el mapa
+    # espacio--temporal. Como tenemos una secuencia de indices unidimensionales,
+    # creamos un mapa de N salidas con N dimensiones cada una.
+
+    # Traducido viene a ser: de probability, toma las filas t_indices y, dentro
+    # de cada una, las columnas x_indices
     probability_map = probability[
         np.ix_(t_indices, x_indices)
     ]  # Toma N 1-D secuencias y devuelve N salidas con N dimensiones cada una, conformando un map.
 
-    # DOC. -> This function takes N 1-D sequences and returns N outputs with N dimensions each, such that the shape is 1 in all but one dimension and the dimension with the non-unit shape value cycles through all N dimensions.
-
-    # Los resultados antiguos pueden reconstruir el balance desde la densidad.
+    # Reconstruimos las poblaciones desde la densidad si no vienen en los resultados.
     population_keys = ("P_left", "P_region", "P_right")
-    if all(key in results for key in population_keys):
+    if all(key in results for key in population_keys):   # si ya están en los resultados
         left, region, right = (np.asarray(results[key]) for key in population_keys)
-    else:
-        left, region, right = spatial_populations(x, probability, x1, x2)
-    if "P_total" in results:
-        total = np.asarray(results["P_total"])
-    else:
-        total = normalization(x, None, probability=probability)
-    if any(series.shape != t.shape for series in (left, region, right, total)):
-        raise ValueError("Las poblaciones y la norma deben tener la misma forma que t.")
-    balance = left + region + right
+    else:                                                # si no están en los resultados, se generan
+        left, region, right = spatial_populations(x, probability, x1, x2)   # función de analysis.py
 
-    # Figura compuesta
-    fig, axs = plt.subplots(2, 2, figsize=(10, 6))
-    ax_profile = axs[0, 0]
-    ax_spacetime = axs[0, 1]
-    ax_populations = axs[1, 0]
-    ax_region = axs[1, 1]
+    # El panel de poblaciones ocupa las dos columnas de la segunda fila.
+    fig = plt.figure(figsize=(10, 6))
+    grid = fig.add_gridspec(2, 2)
+    ax_profile = fig.add_subplot(grid[0, 0])
+    ax_spacetime = fig.add_subplot(grid[0, 1])
+    ax_populations = fig.add_subplot(grid[1, :])
 
     fig.suptitle(
         {"barrier": "Barrera de potencial", "lattice": "Red de barreras"}.get(
@@ -115,8 +111,8 @@ def animate_time_evolution(
         fontsize=12,
     )
 
-    # 1. Densidad de probabilidad y potencial
-    (line_density,) = ax_profile.plot(
+    # 1. Densidad de probabilidad y potencial: AX_PROFILE
+    (line_density,)= ax_profile.plot(
         x_profile, probability_profile[0], label=r"$|\psi(x,t)|^2$"
     )
     ax_profile.set_xlabel("$x$")
@@ -131,7 +127,7 @@ def animate_time_evolution(
     ax_potential.set_ylabel("$V(x)$")
     ax_potential.set_ylim(min(0.0, float(np.min(V))), max(1.0, float(np.max(V)) * 1.1))
     ax_profile.legend(
-        [line_density, line_potential],
+        [line_density, line_potential],  # por este motivo deben ser pasado cada elemento como tuplas
         [line_density.get_label(), line_potential.get_label()],
         loc="upper right",
         fontsize=8,
@@ -144,18 +140,26 @@ def animate_time_evolution(
         bbox={"facecolor": "white", "alpha": 0.85, "edgecolor": "none"},
     )
 
-    # 2. Mapa espacio-temporal: negro al inicio, trayectoria revelada progresivamente
+    # 2. Mapa espacio-temporal que se revela a medida que avanza la animación.
+    # La paleta muestra en negro las densidades por debajo de vmin.
     cmap = plt.get_cmap("magma").copy()
     cmap.set_under("black")
+
+    # El mapa completo fija una escala común para todos los fotogramas.
+    # El límite inferior mantiene vmax positivo incluso con densidad nula.
     vmax = max(float(np.max(probability_map)), 1e-12)
-    vmin = vmax * 1e-3
+    vmin = vmax * 1e-3  # Umbral de color del 0,1 % de vmax.
+
+    # La imagen inicial tiene la forma del mapa completo y empieza en negro.
+    # update revela sus filas hasta el tiempo del fotograma.
     visible_map = np.zeros_like(probability_map, dtype=float)
     image = ax_spacetime.imshow(
         visible_map,
+        # Los bordes de la imagen se expresan en las coordenadas físicas x y t.
         extent=[x_map[0], x_map[-1], t_map[0], t_map[-1]],
-        origin="lower",
-        aspect="auto",
-        interpolation="nearest",
+        origin="lower",  # Coloca el primer instante en la parte inferior.
+        aspect="auto",  # Ajusta la imagen al espacio del panel.
+        interpolation="nearest",  # Dibuja las celdas sin suavizar los colores.
         cmap=cmap,
         vmin=vmin,
         vmax=vmax,
@@ -165,74 +169,77 @@ def animate_time_evolution(
     ax_spacetime.set_xlabel("$x$")
     ax_spacetime.set_ylabel("$t$")
     ax_spacetime.set_title("Trayectoria espacio-temporal")
+    # La barra relaciona cada color con su densidad de probabilidad.
     fig.colorbar(image, ax=ax_spacetime, label=r"$|\psi(x,t)|^2$")
 
-    # Usamos las caras que también definen los cortes de integración.
-    intervals = results.get("intervals")
+    # Usa los bordes de la simulación o búscalos en el potencial de la malla.
+    intervals = results.get("intervals")  # results: dict
     if intervals is None:
-        transitions = np.diff(np.r_[False, V != 0, False].astype(int))
-        intervals = zip(x[transitions[:-1] == 1], x[transitions[1:] == -1])
+        inside = V != 0  # condición de puntos interiores. V: np.ndarray
+        # Para cada nodo, indica si su vecino está dentro de una barrera.
+        # Fuera de la malla contamos el vecino como exterior.
+        left_inside = np.concatenate(([False], inside[:-1]))
+        right_inside = np.concatenate((inside[1:], [False]))
+
+        # Un tramo empieza o termina donde hay potencial y el vecino queda fuera.
+        starts = x[inside & ~left_inside]  # ~ invierte los valores True y False
+        ends = x[inside & ~right_inside]   # ~ invierte los valores True y False
+         # Empareja el primer inicio con el primer fin, el segundo inicio con el
+         # segundo fin, y así sucesivamente.
+        intervals = zip(starts, ends)
+
     for start, end in intervals:
-        for edge in dict.fromkeys((start, end)):
+        # Un tramo de un solo nodo se marca con una sola línea.
+        edges = (start,) if start == end else (start, end)
+        for edge in edges:
             ax_spacetime.axvline(edge, color="cyan", linestyle=":", linewidth=0.8, alpha=0.7)
 
+    # Crea la etiqueta que update() rellenará con el tiempo de cada fotograma.
     map_time_text = ax_spacetime.text(
-        0.03,
-        0.94,
-        "",
-        color="white",
-        transform=ax_spacetime.transAxes,
-        bbox={"facecolor": "black", "alpha": 0.75, "edgecolor": "none"},
+        0.03,  # 3 % del ancho del panel desde la izquierda.
+        0.94,  # 94 % de la altura del panel desde abajo.
+        "",  # Empieza sin texto.
+        color="white",  # Color de las letras.
+        transform=ax_spacetime.transAxes,  # Usa coordenadas relativas al panel, no valores de x y t.
+        bbox={"facecolor": "black", "alpha": 0.75, "edgecolor": "none"},  # Fondo negro semitransparente sin borde.
     )
 
-    # 3. Poblaciones espaciales
-    (line_left,) = ax_populations.plot([], [], label="Izquierda")
-    (line_right,) = ax_populations.plot([], [], label="Derecha")
-    (line_region,) = ax_populations.plot([], [], label="Región de interacción")
+    # 3. Poblaciones espaciales: AX_POPULATIONS
+    line_left, line_right, line_region = _plot_populations(
+        ax_populations, t[:1], left[:1], right[:1], region[:1]
+    )   # función ya predefinida en plotting.py
     ax_populations.set_xlabel("$t$")
-    ax_populations.set_ylabel("Probabilidad")
     ax_populations.set_xlim(t[0], t[-1])
     ax_populations.set_ylim(0, 1.05)
-    ax_populations.legend(fontsize=8, loc="best")
+    ax_populations.legend(fontsize=8, loc="upper center", ncol=3)
     ax_populations.set_title("Poblaciones espaciales")
-
-    # 4. Balance de probabilidad
-    (line_balance,) = ax_region.plot([], [], "--", label="Suma de poblaciones")
-    (line_total,) = ax_region.plot([], [], ":", label="Norma total")
-    ax_region.axhline(1.0, linestyle=":", color="black", alpha=0.7, label="Unidad")
-    ax_region.set_xlim(t[0], t[-1])
-    ax_region.set_ylim(0, 1.05)
-    ax_region.set_xlabel("$t$")
-    ax_region.set_ylabel("Probabilidad")
-    ax_region.legend(fontsize=7, loc="best")
-    ax_region.set_title("Balance de probabilidad")
 
     fig.tight_layout(rect=(0, 0, 1, 0.95))
 
-    # Actualiza cada fotograma
-    def update(frame: int):
-        current_time = float(t[frame])
-        line_density.set_ydata(probability_profile[frame])
-        time_text.set_text(rf"$t={current_time:.3f}$")
-        map_time_text.set_text(rf"$t={current_time:.3f}$")
+    def update(frame: int) -> None:
+        """Actualiza los tres paneles en el instante ``t[frame]``."""
+        time_label = f"$t={t[frame]:.3f}$"  # tiempo actual
 
-        n_visible = np.searchsorted(t_map, current_time, side="right")
-        n_visible = max(1, min(n_visible, len(t_map)))
-        visible_map.fill(0.0)
-        visible_map[:n_visible, :] = probability_map[:n_visible, :]
+        # Estos métodos set_...() son propios de Matplotlib para actualizar algo
+        # que ya está dibujado. Cada fotograma reutiliza la misma curva, el
+        # mismo texto y la misma imagen. Como los hemos dibujado antes de
+        # actualizar el gráfico, estos métodos servirán para actualizar dichos
+        # valores en cada frame.
+
+        line_density.set_ydata(probability_profile[frame])
+        time_text.set_text(time_label)
+        map_time_text.set_text(time_label)
+
+        # Las filas del mapa que corresponden a tiempos futuros quedan a cero.
+        visible_map[:] = probability_map
+        visible_map[t_map > t[frame]] = 0
         image.set_data(visible_map)
 
-        visible = slice(frame + 1)
-        line_left.set_data(t[visible], left[visible])
-        line_right.set_data(t[visible], right[visible])
-        line_region.set_data(t[visible], region[visible])
-        line_balance.set_data(t[visible], balance[visible])
-        line_total.set_data(t[visible], total[visible])
-
-        return (
-            line_density, time_text, map_time_text, image,
-            line_left, line_right, line_region, line_balance, line_total,
-        )
+        # Las curvas de población incluyen el inicio y el fotograma actual.
+        shown_times = t[:frame + 1]
+        line_left.set_data(shown_times, left[:frame + 1])
+        line_right.set_data(shown_times, right[:frame + 1])
+        line_region.set_data(shown_times, region[:frame + 1])
 
     animation = FuncAnimation(
         fig,
@@ -245,14 +252,16 @@ def animate_time_evolution(
     )
 
     def report_progress(current_frame: int, total_frames: int):
+        """ Muestra por pantalla el progreso en la animación. """
         completed = current_frame + 1
         percent = int(100 * completed / total_frames)
-        print(
+        print(# :>3 reserva al menos tres caracteres y alinean el numero a la derecha
             f"\rAnimación: {completed:>3}/{total_frames} fotogramas ({percent:>3} %)",
-            end="\n" if completed == total_frames else "",
-            flush=True,
+            end="Animación finalizada" if completed == total_frames else "",
+            flush=True,  # libera los anteriores de memoria
         )
 
+    # Forma común de guardar una animación de FuncAnimation, con PillowWriter
     animation.save(
         output_path,
         writer=PillowWriter(fps=fps),

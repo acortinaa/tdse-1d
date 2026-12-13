@@ -1,6 +1,6 @@
 # Ecuación de Schrödinger dependiente del tiempo en 1D
 
-![Animación de un paquete de onda que incide sobre tres barreras: perfil de densidad, mapa espacio-temporal, poblaciones y balance de probabilidad](assets/red-de-barreras.gif)
+![Animación de un paquete de onda que incide sobre tres barreras, con el perfil de densidad, el mapa espacio-temporal y las poblaciones por región](assets/red-de-barreras.gif)
 
 *Un paquete gaussiano incide desde la izquierda sobre tres barreras rectangulares. La animación muestra cómo se reparte la probabilidad antes, durante y después del encuentro.*
 
@@ -17,7 +17,7 @@ Las poblaciones indican **dónde está la probabilidad en cada instante**. Para 
 
 ## Cómo leer las figuras
 
-En la animación, la fila superior muestra el perfil de densidad frente a la posición y el mapa de su evolución en el tiempo. En la fila inferior se ve cuánto hay en cada región y se compara la suma de las poblaciones con la norma total. En el caso mostrado, todavía queda cerca de un **3,17 %** de probabilidad dentro de la red al final de la simulación.
+En la animación, la fila superior muestra el perfil de densidad frente a la posición y el mapa de su evolución en el tiempo. Las curvas de la fila inferior avanzan hasta el instante mostrado y siguen la probabilidad a la izquierda, dentro de la red y a la derecha. En el último fotograma, las poblaciones son **27,48 %** a la izquierda, **3,17 %** dentro de la red y **69,35 %** a la derecha.
 
 | Figura | Qué observar |
 | --- | --- |

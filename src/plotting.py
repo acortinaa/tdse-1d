@@ -186,11 +186,12 @@ def plot_space_time(
 
 
 def _plot_populations(ax, samples, left, right, region, *, markers=False):
-    ax.plot(samples, left, "o-" if markers else "-", label="Izquierda")
-    ax.plot(samples, right, "s-" if markers else "-", label="Derecha")
+    lines = ax.plot(samples, left, "o-" if markers else "-", label="Izquierda")
+    lines += ax.plot(samples, right, "s-" if markers else "-", label="Derecha")
     if region is not None:
-        ax.plot(samples, region, "^-" if markers else "-", label="Región de interacción")
+        lines += ax.plot(samples, region, "^-" if markers else "-", label="Región de interacción")
     ax.set_ylabel("Probabilidad")
+    return lines
 
 
 def _plot_balance(ax, samples, left, right, region, total):

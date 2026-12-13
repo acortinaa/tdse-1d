@@ -1,0 +1,793 @@
+---
+pagetitle: "La ecuación de Schrödinger en 1D · Álvaro Cortina Piedra"
+lang: es
+format:
+  revealjs:
+    embed-resources: true
+    html-math-method: mathml
+    width: 1280
+    height: 720
+    center: true
+    slide-number: c/t
+    transition: none
+    controls: false
+    code-copy: false
+    code-line-numbers: false
+    include-in-header:
+      text: |
+        <style>
+        .reveal { font-size: 34px; color: #17253f; }
+        .reveal h2 { color: #17253f; font-size: 1.55em; margin-bottom: .4em; }
+        .reveal strong, .reveal h3 { color: #006e70; }
+        .reveal h3 { font-size: .91em; }
+        .reveal .slides .columns { display: flex; align-items: center; }
+        .reveal .slides .column { vertical-align: middle; }
+        .reveal .slides .portada strong { color: #9ce7de; }
+        .reveal pre { font-size: .70em; background: #f0f5f7; padding: .55em; box-sizing: border-box; }
+        .reveal .capas ol { margin: 0; width: 100%; list-style: none; }
+        .reveal .capas li { background: #edf5f5; padding: .45em .7em; margin: 0; }
+        .reveal .capas li:first-child { background: #17253f; color: white; }
+        .reveal .capas li:first-child :is(strong,code) { color: #9ce7de; }
+        .reveal .capas strong { display: inline-block; width: 31%; }
+        .reveal .capas li + li { margin-top: 1.15em; position: relative; }
+        .reveal .capas li + li::before { content: "↓"; position: absolute; top: -1.25em; left: 49%; }
+        </style>
+---
+
+## La ecuación de Schrödinger en 1D {.portada background-color="#000004"}
+
+:::: {.columns}
+::: {.column width="48%"}
+De un paquete gaussiano a siete simulaciones con Crank–Nicolson
+
+**Álvaro Cortina Piedra**
+Herramientas Científicas
+:::
+
+::: {.column width="52%"}
+![](figuras/portada.png){fig-alt="Dos paquetes se encuentran en una red de cinco barreras." width="95%"}
+:::
+::::
+
+::: {.notes}
+**15 s.** En la imagen, el tiempo avanza hacia arriba. Dos paquetes llegan desde lados opuestos. Voy a enseñar cómo el programa genera este mapa y qué partes del código se reutilizan al cambiar el experimento.
+:::
+
+## ¿Qué ocurre al llegar a una red de barreras?
+
+:::: {.columns}
+::: {.column width="51%"}
+Con $\hbar=m=1$, la onda evoluciona según
+
+$$
+i\,\partial_t\psi = -\tfrac12\,\partial_x^2\psi + V(x)\psi.
+$$
+
+Partimos de un **paquete gaussiano** que se mueve hacia la derecha.
+
+¿Dónde se concentra la probabilidad $|\psi(x,t)|^2$ después del encuentro?
+:::
+
+::: {.column width="47%"}
+![](figuras/paquete.png){fig-alt="Densidad a t igual a 0 y a 12. Las tres franjas grises marcan las barreras."}
+:::
+::::
+
+::: {.notes}
+**30 s.** El perfil verde es la condición inicial. El potencial está fijo en las tres franjas grises. El perfil naranja muestra el mismo estado doce unidades de tiempo después. La altura indica densidad. Para saber cuánta probabilidad hay en cada lado hay que integrar el área.
+:::
+
+## Cuatro capas del simulador
+
+::: {.capas}
+1. **1 · Coordinación** `main.py` elige el estudio y `studies.py` lo ejecuta.
+2. **2 · Preparación** `config.py`, `initial_conditions.py` y `potentials.py`
+3. **3 · Evolución** `crank_nicolson.py` calcula la onda en cada instante.
+4. **4 · Análisis** `analysis.py` mide y `plotting.py` dibuja los resultados.
+:::
+
+**Seguiremos la red de tres barreras** desde la orden de terminal hasta los mapas del lote.
+
+::: {.notes}
+**25 s.** El diagrama sigue los datos. En la primera capa, main lee la orden y studies coordina las llamadas. La segunda entrega la malla, el estado inicial y el potencial. La tercera devuelve la función de onda compleja. La cuarta transforma esa onda en magnitudes observables. El lote repite este recorrido completo.
+:::
+
+## De la terminal a los parámetros
+
+```bash
+python src/main.py lattice --x0 -15 --x1 -2 --x2 -1 \
+    --n-barriers 3 --gap 2 --xmin -40 --xmax 40
+```
+
+:::: {.columns}
+::: {.column width="48%"}
+### 1 · Coordinación · `main.py`
+
+```python
+args = parser.parse_args()
+base_params = default_parameters()
+lattice_params = base_params.lattice
+if args.n_barriers is not None:
+    lattice_params = replace(
+        lattice_params,
+        n_obstacles=args.n_barriers,
+    )
+```
+:::
+
+::: {.column width="48%"}
+`argparse` convierte `--n-barriers 3` en el entero `args.n_barriers`.
+
+`default_parameters()` crea la configuración de `config.py`. La red parte de **5 barreras**.
+
+`replace` devuelve una copia con **3 barreras**. El mismo patrón fija el hueco en 2.
+:::
+::::
+
+::: {.notes}
+**30 s.** Esta es la cuarta simulación del lote. La primera barrera va de −2 a −1. El paquete sale de −15. main comprueba que la cantidad de barreras sea positiva y que el estudio sea lattice. Los valores que omitimos se conservan, como la altura 1 y el número de onda 2.
+:::
+
+## ¿Qué recibe la función elegida?
+
+### 1 · Coordinación · `config.py` y `main.py`
+
+:::: {.columns}
+::: {.column width="48%"}
+**Un objeto con cuatro grupos**
+
+```python
+@dataclass
+class Parameters:
+    wave_packet: WavePacketParameters
+    grid: GridParameters
+    barrier: BarrierParameters
+    lattice: LatticeParameters
+```
+:::
+
+::: {.column width="49%"}
+**El diccionario de estudios** · extracto
+
+```python
+studies = {
+    "barrier": run_barrier_study,
+    "lattice": run_barrier_lattice_study,
+    "dirac": run_dirac_study,
+}
+```
+:::
+::::
+
+```python
+results = studies[args.study](params)
+```
+
+Con `args.study` igual a `"lattice"`, Python recupera la función y ejecuta **`run_barrier_lattice_study(params)`**. El resultado es un diccionario.
+
+::: {.notes}
+**30 s.** Parameters es una dataclass. main construye una instancia con los cuatro grupos ya actualizados. En el diccionario se guardan las funciones sin paréntesis. Los corchetes seleccionan una y los paréntesis la llaman. Aquí se muestran las tres entradas que comparten el estudio de dispersión.
+:::
+
+## Tres estudios comparten una función
+
+### 1 · Coordinación · `studies.py`
+
+```python
+def run_barrier_study(params: Parameters):
+    return _run_scattering_study(params, "barrier")
+
+def run_barrier_lattice_study(params: Parameters):
+    result = _run_scattering_study(
+        params, "lattice", n_obstacles=params.lattice.n_obstacles,
+        gap=params.lattice.gap,
+    )
+    result.update(n_obstacles=params.lattice.n_obstacles, gap=params.lattice.gap)
+    return result
+```
+
+Para una barrera, `_run_scattering_study` usa `n_obstacles=1` y `gap=0.0`.
+
+`run_dirac_study` elige el potencial puntual al pasar `"dirac"` a la misma función.
+
+::: {.notes}
+**30 s.** La función de la red pasa los valores 3 y 2, y añade ambos al diccionario que devuelve. Las tres modalidades comparten la construcción de la malla, la evolución y el análisis. Vamos a entrar ahora en esa función común.
+:::
+
+## Una malla para el espacio y otra para el tiempo
+
+### 2 · Preparación · `GridParameters` en `config.py`
+
+```python
+@property
+def nx(self) -> int:
+    return ceil((self.xmax - self.xmin) / self.dx_target) + 1
+
+@property
+def nt(self) -> int:
+    return ceil(self.tf / self.dt_target) + 1
+```
+
+`_simulation_grid(params)`, en `studies.py`, usa esas propiedades para incluir los dos extremos con `linspace`.
+
+```python
+return np.linspace(grid.xmin, grid.xmax, grid.nx), np.linspace(0, grid.tf, grid.nt)
+```
+
+**Red de ejemplo** · $[-40,40]$ con $\Delta x=0{,}05$ da **1601 nodos**. Hasta $t=20$ con $\Delta t=0{,}01$ hay **2001 instantes**.
+
+::: {.notes}
+**25 s.** ceil redondea hacia arriba el número de intervalos para respetar el paso máximo. Sumamos uno porque los intervalos comparten extremos. Las propiedades permiten escribir grid.nx y grid.nt sin paréntesis. Las dos salidas son los vectores x y t.
+:::
+
+## ¿Dónde empieza y termina cada barrera?
+
+### 2 · Preparación · `studies.py` llama a `potentials.py`
+
+```python
+intervals = lattice_intervals(barrier.x1, barrier.x2, n_obstacles, gap)
+V = sample_rectangles(x, barrier.V0, intervals)
+```
+
+:::: {.columns}
+::: {.column width="54%"}
+**`lattice_intervals`** desplaza las dos caras de la primera barrera.
+
+```python
+width = x2 - x1
+period = width + gap
+return tuple(
+    (x1 + i * period, x2 + i * period)
+    for i in range(n_obstacles)
+)
+```
+:::
+
+::: {.column width="43%"}
+La anchura vale 1 y el hueco vale 2. Cada barrera empieza **3 unidades** después de la anterior.
+
+| `i` | Intervalo |
+|:--:|:--:|
+| 0 | $[-2,-1]$ |
+| 1 | $[1,2]$ |
+| 2 | $[4,5]$ |
+:::
+::::
+
+::: {.notes}
+**35 s.** Los parámetros x1 y x2 describen solo la primera barrera. range genera los índices 0, 1 y 2. La tupla resultante se usa dos veces. Permite construir el potencial y también identificar los límites de la región donde se medirán las poblaciones.
+:::
+
+## Cómo construye `potentials.py` el vector V
+
+:::: {.columns}
+::: {.column width="65%"}
+**`sample_rectangles`** · `|=` acumula los nodos de cada barrera en una máscara.
+
+```python
+active = np.zeros_like(x, dtype=bool)
+for i, (left, right) in enumerate(intervals, start=1):
+    inside = (x >= left) & (x <= right)
+    active |= inside
+return np.where(active, V0, 0.0)
+```
+
+**`delta_dirac`** concentra el área en un nodo.
+
+```python
+position = dirac_position(x, x0)
+dx = x[1] - x[0]
+V = np.zeros_like(x, dtype=float)
+V[np.searchsorted(x, position)] = V0 / dx
+return V
+```
+:::
+
+::: {.column width="32%"}
+![](figuras/potenciales.png){fig-alt="Una barrera, tres rectángulos y una delta de altura 20 para un paso espacial de 0,05."}
+:::
+::::
+
+::: {.notes}
+**40 s.** La máscara active empieza con todos sus valores a falso. np.where coloca la altura V₀ donde se cumple la condición. Para la delta, dirac_position elige el nodo interior más próximo. Con intensidad 1 y paso 0,05, su altura es 20 y su área sigue siendo 1. En todos los casos V tiene 1601 elementos.
+:::
+
+## Un paquete por cada posición inicial
+
+### 2 · Preparación · `_configured_packets` en `studies.py`
+
+```python
+wave = params.wave_packet
+return build_gaussian_packets(_packet_positions(params), wave.k0, wave.sigma)
+```
+
+:::: {.columns}
+::: {.column width="55%"}
+**`build_gaussian_packets`** en `initial_conditions.py`
+
+```python
+return [
+    GaussianPacket(
+        center=(x0,),
+        k0=(k0 if index % 2 == 0 else -k0,),
+        sigma=(sigma,),
+    )
+    for index, x0 in enumerate(x0_positions)
+]
+```
+:::
+
+::: {.column width="42%"}
+`_packet_positions` valida los centros con `resolve_packet_positions`.
+
+Con `--packets 2 --x0 -15 15`, `enumerate` asigna los índices 0 y 1.
+
+- **Índice 0** · $x_0=-15$, $k_0=+2$.
+- **Índice 1** · $x_0=+15$, $k_0=-2$.
+:::
+::::
+
+::: {.notes}
+**25 s.** En el ejemplo de la red hay un solo paquete. Si añadimos otro a la derecha, el índice impar invierte el signo del número de onda y los dos se acercan. En este punto la lista contiene las propiedades de los paquetes. Aún falta evaluar sus amplitudes sobre x.
+:::
+
+## Cómo se construye la onda inicial
+
+### 2 · Preparación · `initial_conditions.py`
+
+`gaussian_packet` evalúa la envolvente y la fase en función de $x-x_0$.
+
+```python
+dx = x.reshape(shape) - x0
+psi *= np.exp(-(dx**2) / (4 * sigma**2) + 1j * k0 * dx)
+```
+
+:::: {.columns}
+::: {.column width="71%"}
+**`build_initial_state`** suma las ondas complejas.
+
+```python
+psi0 = sum(
+    (gaussian_packet(coords, packet) for packet in packets),
+    start=np.zeros(
+        tuple(len(x) for x in coords),
+        dtype=complex,
+    ),
+)
+return normalize(psi0, coords)
+```
+:::
+
+::: {.column width="26%"}
+La suma conserva la **interferencia**.
+
+`normalize` ajusta la amplitud hasta que
+
+$$\int |\psi_0(x)|^2\,dx=1.$$
+:::
+::::
+
+::: {.notes}
+**35 s.** En una dimensión, coords contiene solo el vector x. El primer término del exponente fija la anchura y el segundo la fase. Se evalúa y normaliza cada paquete y se normaliza también la suma con la regla del trapecio. El resultado es el vector complejo psi0, con un valor en cada nodo.
+:::
+
+## Las cuatro entradas de Crank–Nicolson
+
+### 3 · Evolución · `_run_scattering_study` en `studies.py`
+
+```python
+psi0 = build_initial_state((x,), packets)
+psi = crank_nicolson(x, t, psi0, V)
+result, probability = _scattering_observables(x, psi, x1, x2, incidence_side)
+```
+
+| Entrada | Qué contiene | Tamaño en la red |
+|:--|:--|:--|
+| `x` | Posiciones de los nodos | 1601 |
+| `t` | Instantes de la simulación | 2001 |
+| `psi0` | Amplitud compleja inicial | 1601 |
+| `V` | Potencial en cada posición | 1601 |
+
+**Salida** · `psi[i, j]` es la amplitud en el instante `t[i]` y la posición `x[j]`.
+
+::: {.notes}
+**20 s.** Aquí se unen las piezas anteriores. El integrador recibe cuatro vectores y desconoce si V representa una red o una delta. En la llamada habitual devuelve una matriz de 2001 filas y 1601 columnas. La tercera línea usa esa matriz para calcular las magnitudes observables.
+:::
+
+## De la ecuación a un sistema lineal
+
+**Espacio** · La segunda derivada centrada acopla cada nodo con sus dos vecinos. El potencial multiplica la onda en el propio nodo.
+
+$$
+(H\psi)_j =
+-\frac{\psi_{j+1}-2\psi_j+\psi_{j-1}}{2\,\Delta x^2}
++ V_j\psi_j
+$$
+
+**Tiempo** · Crank–Nicolson promedia la acción de $H$ en dos instantes.
+
+$$
+A\psi^{n+1} = B\psi^n,\qquad
+A = I+\frac{i\Delta t}{2}H,\qquad
+B = I-\frac{i\Delta t}{2}H
+$$
+
+Conocemos $\psi^n$. Para hallar **$\psi^{n+1}$** resolvemos un sistema tridiagonal.
+
+::: {.notes}
+**40 s.** H es el Hamiltoniano discretizado. I es la identidad. El término central contribuye a la diagonal principal y los dos vecinos a las diagonales contiguas. Los signos opuestos de A y B salen de separar el instante futuro del conocido. En los extremos imponemos la onda nula.
+:::
+
+## De las tres diagonales a las matrices
+
+### 3 · Evolución · `crank_nicolson.py`
+
+```python
+r = delta_t / (4 * delta_x**2)
+n = len(x)
+V_interior = V[1:-1]
+main_A = 1 + 2j * r + 0.5j * delta_t * V_interior
+main_B = 1 - 2j * r - 0.5j * delta_t * V_interior
+
+off_A = (-1j * r) * np.ones(n - 3)
+off_B = (+1j * r) * np.ones(n - 3)
+A = diags([off_A, main_A, off_A], [-1, 0, 1], format="csc")
+B = diags([off_B, main_B, off_B], [-1, 0, 1], format="csc")
+```
+
+- `main_A` y `main_B` incluyen el **potencial en los 1599 nodos interiores**.
+- `diags` coloca los vectores en las posiciones $-1,0,+1$. SciPy almacena ambas matrices en formato disperso `csc`.
+
+::: {.notes}
+**40 s.** En Python 1j es la unidad imaginaria. El tramo [1:-1] excluye los dos extremos. La diagonal principal tiene n menos 2 elementos y cada diagonal lateral tiene uno menos. El potencial cambia las diagonales centrales. La separación entre nodos determina el acoplamiento con los vecinos.
+:::
+
+## Una factorización para 2000 pasos
+
+### 3 · Evolución · `crank_nicolson.py`
+
+```python
+solve = splu(A).solve
+for i in range(1, len(t)):
+    rhs = B @ state[1:-1]
+    state[1:-1] = solve(rhs)
+    if history is not None:
+        history[i] = state
+
+return state if history is None else history
+```
+
+1. **Antes del bucle**, `splu(A)` calcula una única factorización LU.
+2. **En cada paso**, `@` calcula $B\psi^n$ y `solve(rhs)` actualiza los nodos interiores.
+3. **Salida** · Toda la evolución en `history` o el último estado en `state`.
+
+::: {.notes}
+**40 s.** El estado inicial ya ocupa la primera fila. El bucle empieza por el instante 1 y termina en el 2000. Como el potencial y el paso temporal permanecen fijos, A tampoco cambia. Con final_only activado se recorren los mismos pasos sin reservar la matriz history.
+:::
+
+## De la amplitud a tres probabilidades
+
+### 4 · Análisis · `_scattering_observables` en `studies.py`
+
+```python
+probability = probability_density(psi)
+total = normalization(x, psi, probability=probability)
+left, region, right = spatial_populations(x, probability, x1, x2)
+balance = left + region + right
+```
+
+`analysis.py` calcula $|\psi|^2$ y lo integra en todo el dominio y por regiones. En la red, los cortes son $-2$ y $5$.
+
+| Izquierda | Interior, incluidos los huecos | Derecha |
+|:--:|:--:|:--:|
+| $x < -2$ | $-2\le x\le 5$ | $x>5$ |
+| 27,48 % | 3,17 % | 69,35 % |
+
+**En $t=20$** la suma reproduce la probabilidad total. Aún queda onda dentro de la red.
+
+::: {.notes}
+**30 s.** Cada población es una serie de 2001 valores. La tabla muestra solo el último. normalization integra sobre el último eje de la matriz, que es el espacial. Comparar la suma con el total verifica la partición. Comparar el total con su valor inicial verifica la conservación.
+:::
+
+## ¿Qué pasa si un corte cae entre nodos?
+
+### 4 · Análisis · `spatial_populations` en `analysis.py`
+
+```python
+left = np.clip((x1 - x[:-1]) / dx, 0, 1)
+right = np.clip((x2 - x[:-1]) / dx, 0, 1)
+```
+
+`np.clip` limita cada fracción al intervalo $[0,1]$. Así se reparte **cada celda** entre las tres regiones.
+
+```python
+return integrate(0, left), integrate(left, right), integrate(right, 1)
+```
+
+**Ejemplo** · Si una celda va de $0$ a $0{,}05$ y la barrera empieza en $0{,}02$, el 40 % de la anchura queda a la izquierda.
+
+`integrate` interpola la densidad e integra cada tramo, sin perder ni contar dos veces parte de la celda.
+
+::: {.notes}
+**35 s.** Aquí left y right son posiciones relativas dentro de cada celda. La fracción de anchura y la fracción de probabilidad pueden diferir si la densidad varía. Con la delta de Dirac los dos cortes coinciden, por lo que la población interior vale cero.
+:::
+
+## ¿Cuándo podemos hablar de reflexión?
+
+### 4 · Análisis · `_initial_incidence` y `_scattering_observables`
+
+:::: {.columns}
+::: {.column width="45%"}
+```python
+if incidence_side == "left":
+    R_t, T_t = left, right
+elif incidence_side == "right":
+    R_t, T_t = right, left
+else:
+    R_t = T_t = None
+```
+:::
+
+::: {.column width="52%"}
+**Un paquete desde la izquierda**
+Al principio $P_{\mathrm{izq}}\approx 1$ porque la onda aún se acerca a la barrera.
+
+**Dos paquetes enfrentados**
+Las ondas interfieren. El programa devuelve las poblaciones conjuntas y deja `R_t` y `T_t` en `None`.
+:::
+::::
+
+Las poblaciones exteriores permiten estimar $R$ y $T$ **cuando las ramas salientes ya se han separado** y aún no hay retornos de los bordes.
+
+::: {.notes}
+**25 s.** La primera función revisa la posición y dirección iniciales y emite avisos. La segunda asocia las poblaciones con posibles estimaciones según el lado de llegada. El código no certifica por sí solo que la interacción haya terminado. En la red anterior queda probabilidad en el interior.
+:::
+
+## `animations.py` · La función `update(frame)`
+
+:::: {.columns}
+::: {.column width="45%"}
+**Perfil** · `set_ydata` carga la densidad actual.
+
+**Mapa** · Ocultamos los tiempos futuros en una copia.
+
+**Poblaciones** · Mostramos las curvas hasta `frame`.
+:::
+
+::: {.column width="51%"}
+![](../assets/red-de-barreras.gif){fig-alt="Perfil, mapa y poblaciones de la red en el dominio ampliado." width="100%"}
+:::
+::::
+
+```python
+visible_map[t_map > t[frame]] = 0
+image.set_data(visible_map)
+shown_times = t[:frame + 1]
+line_left.set_data(shown_times, left[:frame + 1])
+```
+
+::: {.notes}
+**30 s.** Con --animate, FuncAnimation reutiliza las curvas de plotting.py y llama a update en cada fotograma. El GIF del README usa la misma geometría con el dominio ampliado. En cada fotograma se copia el mapa completo antes de ocultar los tiempos futuros. set_ydata cambia las alturas del perfil y set_data actualiza la imagen o las coordenadas de las curvas. Las tres vistas proceden de una sola simulación.
+:::
+
+## Partícula libre · ¿Qué soluciones se comparan?
+
+`run_free_particle_study` permite comprobar el integrador con un potencial nulo.
+
+:::: {.columns}
+::: {.column width="48%"}
+**Solución analítica** · `wave_packet.py`
+
+`wave_packet` evalúa cada gaussiana en el instante solicitado.
+
+`wave_packet_superposition` suma los paquetes y usa la norma inicial.
+
+```python
+return _sum(t) / np.sqrt(norm0)
+```
+:::
+
+::: {.column width="48%"}
+**Solución numérica** · `studies.py`
+
+```python
+V = np.zeros_like(x)
+psi_numerical = crank_nicolson(
+    x,
+    t,
+    psi_analytical[0],
+    V,
+)
+```
+:::
+::::
+
+El integrador solo recibe **la primera fila** de la solución analítica. Calcula por sí mismo todos los instantes siguientes.
+
+::: {.notes}
+**35 s.** Para el caso libre se puede calcular la solución exacta en cualquier instante. La expresión _sum(t) evalúa los paquetes con su fase. En paralelo, Crank–Nicolson parte de la misma condición inicial. wavepacket_moments permite contrastar también la posición media y el ensanchamiento.
+:::
+
+## ¿Cómo se mide el orden de convergencia?
+
+**Ejecución** · `python src/main.py free --convergence-study`
+
+```python
+psi0 = analytical(x_grid, 0)
+psi_numerica_final = crank_nicolson(
+    x_grid, t_spatial, psi0, np.zeros_like(x_grid), final_only=True
+)
+psi_analitica_final = analytical(x_grid, tf)
+error = np.sqrt(_squared_norm(x_grid, psi_numerica_final - psi_analitica_final))
+```
+
+:::: {.columns}
+::: {.column width="57%"}
+**Espacio · 1,99**
+`numerical_analysis.py` ajusta el error en las cuatro mallas más finas.
+
+**Tiempo · 2,07**
+Con $\Delta x$ fijo, la referencia numérica duplica los puntos temporales.
+:::
+
+::: {.column width="39%"}
+![](figuras/convergencia.png){fig-alt="Ajuste de la pendiente en las cuatro mallas espaciales más finas."}
+:::
+::::
+
+::: {.notes}
+**40 s.** En el estudio espacial se mantiene fijo el paso temporal y se compara con la solución analítica. _squared_norm integra el módulo al cuadrado de la diferencia. La raíz da el error L₂. _convergence_fit ajusta el logaritmo del error frente al logaritmo del paso. Una pendiente próxima a dos implica que reducir el paso a la mitad divide el error aproximadamente por cuatro.
+:::
+
+## Barridos · Una simulación por punto
+
+:::: {.columns}
+::: {.column width="54%"}
+**Altura** · `run_barrier_height_sweep` varía $V_0$ y conserva las caras.
+
+**Anchura** · `run_barrier_width_sweep` mueve ambas caras alrededor del centro y mantiene $V_0$.
+
+En `studies.py`, **`_run_barrier_sweep`** reutiliza la malla y el paquete inicial y cambia `V` en cada iteración.
+:::
+
+::: {.column width="42%"}
+![](figuras/altura.png){fig-alt="Las poblaciones finales frente a ocho alturas de barrera."}
+:::
+::::
+
+```python
+psi_final = crank_nicolson(x, t, psi0, V, final_only=True)
+row, _ = _scattering_observables(x, psi_final[None, :], x1, x2, incidence_side)
+rows.append(row)
+```
+
+::: {.notes}
+**30 s.** Cada llamada recorre todos los instantes, pero final_only devuelve un único vector. Con [None, :] le damos forma de matriz de una fila para reaprovechar el cálculo de las poblaciones. Cada fila de resultados aporta un punto a la gráfica.
+:::
+
+## El lote reúne siete configuraciones
+
+```bash
+bash src/run_cases.sh
+```
+
+El script inicia `batch_analysis.py`. Cada entrada de `CASES` contiene un identificador, un título y los argumentos de `main.py`.
+
+```python
+("red_3barreras", "Red de 3 barreras, 1 paquete",
+ ["lattice", "--packets", "1", "--x0", "-15", "--V0", "1", "--x1", "-2", "--x2", "-1",
+  "--n-barriers", "3", "--gap", "2"]),
+```
+
+| Potencial | Configuraciones | Casos |
+|:--|:--|:--:|
+| Barrera | 1 o 2 paquetes y una variante más alta y ancha | 3 |
+| Red | 3 barreras con 1 paquete o 5 con 2 paquetes | 2 |
+| Dirac | 1 o 2 paquetes | 2 |
+
+::: {.notes}
+**25 s.** Esta entrada reproduce el ejemplo de la red. El lote agrupa pruebas de dispersión. El caso libre y los barridos se ejecutan por separado. Para añadir otra configuración de estos potenciales basta con añadir una entrada y adaptar el número de paneles de la comparativa.
+:::
+
+## La misma orden para los siete casos
+
+### `batch_analysis.py` · `main`
+
+```python
+for name, _, args in CASES:
+    run_id = f"{batch_dir.name}_{name}"
+    subprocess.run(
+        [sys.executable, main_script, *args, *GRID,
+         "--run-id", run_id, "--save-data", "resultados.npz"],
+        check=True,
+    )
+    # …
+
+plot_comparison(batch_dir)
+```
+
+- `*args` añade las opciones del estudio y `*GRID` incorpora la malla común.
+- `--save-data` indica a `main.py` que guarde los datos con `save_results`.
+- `check=True` detiene el lote si falla una ejecución. Al terminar las siete, `plot_comparison` prepara las figuras.
+
+::: {.notes}
+**35 s.** subprocess.run lanza una ejecución del mismo programa por caso. El asterisco desempaqueta los elementos de una lista como argumentos separados de la orden. La malla común cubre de −40 a 40, con tiempo final 20 y pasos 0,05 y 0,01.
+:::
+
+## De los archivos NPZ a la comparativa
+
+**`utils.py`** · `save_results` guarda malla, densidad y poblaciones.
+
+```python
+np.savez_compressed(
+    filepath, x=x, t=t, probability=probability, **metadata, **populations,
+)
+```
+
+**`batch_analysis.py`** · `plot_comparison` lee los datos de cada caso.
+
+```python
+with np.load(batch_dir / name / "resultados.npz") as data:
+    t = data["t"]
+    maps.append((data["x"][::2], t[::10], data["probability"][::10, ::2].copy()))
+    left, region, right, total = (
+        data[key] for key in ("P_left", "P_region", "P_right", "P_total")
+    )
+    _plot_populations(pop_ax, t, left, right, region)
+    _plot_balance(pop_ax, t, left, right, region, total)
+```
+
+**Mapa** · 1 de cada 10 instantes y 1 de cada 2 nodos. **Curvas** · Todos los tiempos.
+
+::: {.notes}
+**30 s.** En el archivo permanecen los datos completos. El primer índice de probability selecciona tiempos y el segundo posiciones. Las funciones de plotting.py trazan las poblaciones y el balance. Los mapas comparten una escala de color y las curvas comparten una leyenda.
+:::
+
+## Siete casos con el mismo integrador
+```python
+CASES = (
+    ("barrera_1paquete", "Barrera única, 1 paquete",
+     ["barrier", "--packets", "1", "--x0", "-15", "--V0", "1", "--x1", "-1", "--x2", "1"]),
+    ("barrera_2paquetes", "Barrera única, 2 paquetes",
+     ["barrier", "--packets", "2", "--x0", "-15", "15", "--V0", "1", "--x1", "-1", "--x2", "1"]),
+    ("barrera_alta", "Barrera alta, 1 paquete",
+     ["barrier", "--packets", "1", "--x0", "-15", "--V0", "2", "--x1", "-2", "--x2", "2"]),
+    ("red_3barreras", "Red de 3 barreras, 1 paquete",
+     ["lattice", "--packets", "1", "--x0", "-15", "--V0", "1", "--x1", "-2", "--x2", "-1",
+      "--n-barriers", "3", "--gap", "2"]),
+    ("red_5barreras_2paquetes", "Red de 5 barreras, 2 paquetes",
+     ["lattice", "--packets", "2", "--x0", "-15", "15", "--V0", "1", "--x1", "-3", "--x2", "-2",
+      "--n-barriers", "5", "--gap", "1"]),
+    ("dirac_1paquete", "Dirac, 1 paquete",
+     ["dirac", "--packets", "1", "--x0", "-15", "--V0", "1", "--x1", "0"]),
+    ("dirac_2paquetes", "Dirac, 2 paquetes",
+     ["dirac", "--packets", "2", "--x0", "-15", "15", "--V0", "2", "--x1", "0"]),
+)
+```
+## Siete casos con el mismo integrador
+
+![](figuras/lote.png){fig-alt="Siete mapas del lote actual con una escala de densidad común." width="100%"}
+
+Cada caso define **el estado inicial y el potencial**. El bucle es el mismo.
+
+::: {.notes}
+**25 s.** Comparar los dos primeros mapas. Añadir un segundo paquete introduce otra rama incidente sin modificar Crank–Nicolson. Estos mapas se han adaptado al formato de la diapositiva a partir del lote actual. La comparativa de la memoria usaba una malla más gruesa, con pasos de 0,5 y 0,05.
+:::
+
+## Los siete casos en la malla de la memoria
+
+:::: {.columns}
+::: {.column width="51%"}
+![](figuras/memoria_comparacion_mapas.png){fig-alt="Siete mapas de la memoria con una escala discreta de densidad común." height="550"}
+:::
+
+::: {.column width="46%"}
+La memoria usa pasos de **0,5 en espacio** y **0,05 en tiempo**.
+
+Cada caso define **el estado inicial y el potencial**. El bucle es el mismo.
+:::
+::::
+
+::: {.notes}
+**25 s.** Comparar los dos primeros mapas. Añadir un segundo paquete introduce otra rama incidente sin modificar Crank–Nicolson. La diapositiva anterior muestra el lote actual, con pasos de 0,05 y 0,01.
+:::
